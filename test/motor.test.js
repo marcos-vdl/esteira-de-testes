@@ -128,3 +128,28 @@ test('utilidades', () => {
   const t = trechoDe('a\nb\nc\nd\ne', 3, { antes: 1, depois: 1 });
   assert.deepEqual(t.linhas.map(l => [l.n, l.marcada]), [[2, false], [3, true], [4, false]]);
 });
+
+test('banco local de teste não é tratado como senha vazada', () => {
+  const dir = projeto({
+    '.github/workflows/testes.yml': 'env:\n  PG: postgres://postgres:postgres@localhost:5432/teste\n',
+    'src/db.js': "const url = 'postgres://app:segredo@localhost:5432/app';\n",
+    'src/prod.js': "const url = 'postgres://app:S3gredo@db.empresa.com:5432/app';\n"
+  });
+  const p = procurarSegredos(dir, listarArquivos(dir)).map(x => `${x.nivel} ${x.onde}`).sort();
+  assert.deepEqual(p, ['grave src/prod.js:1', 'leve src/db.js:1']);
+});
+
+test('passo a passo para subir: Express com porta no código, Vite e Supabase', () => {
+  const { comoSubir } = require('../src/comoSubir');
+  const api = projeto({ 'package.json': JSON.stringify({ dependencies: { express: '5' }, scripts: { dev: 'nodemon server.js' } }), 'server.js': "app.listen(process.env.PORT || 4000);\n" });
+  assert.deepEqual(comoSubir(api).map(p => [p.papel, p.comando, p.endereco]), [['api', 'npm run dev', 'http://127.0.0.1:4000']]);
+  const mono = projeto({
+    'frontend/package.json': JSON.stringify({ devDependencies: { vite: '6' }, scripts: { dev: 'vite' } }),
+    'backend/package.json': JSON.stringify({ dependencies: { fastify: '5', '@supabase/supabase-js': '2' }, scripts: { start: 'node index.js' } }),
+    'backend/index.js': 'fastify.listen({ port: 3333 });\n'
+  });
+  const passos = comoSubir(mono);
+  assert.ok(passos.some(p => p.papel === 'site' && p.pasta === 'frontend' && p.endereco === 'http://localhost:5173'));
+  assert.ok(passos.some(p => p.papel === 'api' && p.pasta === 'backend' && p.comando === 'npm start' && p.endereco === 'http://127.0.0.1:3333'));
+  assert.equal(passos.filter(p => p.papel === 'info').length, 1);
+});

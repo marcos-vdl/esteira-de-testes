@@ -24,6 +24,8 @@ Aplicativo desktop que passa um sistema por uma **esteira de testes**: código, 
 
 ## ✨ O que ele testa
 
+> **O sistema precisa estar rodando** para os testes de API, multi-tenant, estresse e site. Na aba Novo teste, o botão **Passo a passo** lê o projeto e mostra o comando para subir (ex.: `npm run dev`) e o endereço; **Conferir se está no ar** mostra verde ou vermelho. Código e segurança só precisam da pasta.
+
 Você informa a **pasta do projeto**, o **endereço do site** e o **endereço da API** (o que tiver) e marca os testes. O resto pode ficar em branco: **sem rotas configuradas, a esteira acha sozinha**, e o estresse escolhe a rota sozinho.
 
 ### 🧩 Código e segurança (precisa da pasta)
@@ -123,7 +125,7 @@ node test/fixtures/api-com-falhas.js 3999
 npm run build   # gera o instalador em dist/
 ```
 
-### Versões automáticas 
+### Versões automáticas (igual ao Migrador)
 
 **Só vira versão o commit cuja mensagem começa com `Atualização`.** O número sobe sozinho:
 

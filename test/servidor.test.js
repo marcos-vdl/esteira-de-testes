@@ -16,7 +16,7 @@ test('servidor: só responde ao próprio app e roda uma esteira de código', asy
   assert.equal(info.siteDisponivel, false);
 
   const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'proj-'));
-  fs.writeFileSync(path.join(proj, 'app.js'), "const conexao = 'mysql://root:Segredo123@localhost/loja';\n");
+  fs.writeFileSync(path.join(proj, 'app.js'), "const conexao = 'mysql://root:Segredo123@db.minhaloja.com.br/loja';\n");
   const r = await (await fetch(`${url}/api/rodadas`, { method: 'POST', headers: h, body: JSON.stringify({ pasta: proj, testes: { codigo: true }, auditoria: false }) })).json();
   assert.ok(r.id);
   let rel;

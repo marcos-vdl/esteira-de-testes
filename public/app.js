@@ -112,6 +112,7 @@
     else if (a === 'pdf' || a === 'html') salvarRelatorio(a);
     else if (a === 'sair') { if (eletron) eletron.fechar(); }
     else if (a.startsWith('aba-')) irPara(a.slice(4));
+    else if (a === 'passo') { irPara('novo'); abrirPassoAPasso(true); }
     else if (a === 'atualizar') procurarAtualizacao();
     else if (a === 'sobre') dialogo({ titulo: 'Sobre', icone: '🛠', texto: `Esteira de Testes ${info.versao ? 'v' + info.versao : ''}\nTesta código, segurança, API, estresse e site, e mostra os erros do mais grave para o mais leve.\n\nPor Marcos Dutra.` });
   }));
@@ -166,6 +167,68 @@
     $('totalRotas').textContent = n ? `· ${n} rota(s)` : '';
   }
 
+  // ---------- Passo a passo: deixar o sistema no ar ----------
+  let ultimoComoSubir = [];
+  function desenharPassoAPasso() {
+    const caixa = $('passoAPasso');
+    const lista = ultimoComoSubir.filter(p => p.papel !== 'info');
+    const infos = ultimoComoSubir.filter(p => p.papel === 'info');
+    const nomePapel = { api: 'a API', site: 'o site', ambos: 'o site e a API' };
+    const instalar = ultimoComoSubir.some(p => p.precisaInstalar);
+    let n = 1;
+    const passo = (html) => `<li style="margin:4px 0">${html}</li>`;
+    const itens = [];
+    itens.push(passo(`<strong>Abra um terminal na pasta do projeto.</strong> No VS Code: menu <em>Terminal → Novo terminal</em>. No Windows Explorer: abra a pasta, clique na barra de endereço, digite <span class="mono">cmd</span> e Enter.`));
+    if (instalar) itens.push(passo(`<strong>Instale as dependências</strong> (só na primeira vez): <span class="mono">npm install</span>`));
+    if (lista.length) {
+      for (const p of lista) {
+        itens.push(passo(`<strong>Suba ${nomePapel[p.papel] || 'o sistema'}</strong>${p.pasta ? ` (na pasta <span class="mono">${esc(p.pasta)}</span>)` : ''}: <span class="mono" style="background:#fff;border:1px solid #c9c7ba;padding:0 4px">${esc(p.comando)}</span> <button type="button" class="btn pequeno" data-copiar="${esc(p.comando)}">Copiar</button>
+          ${p.endereco ? `<br>Fica em <span class="mono">${esc(p.endereco)}</span> <button type="button" class="btn pequeno" data-usar="${esc(p.papel)}" data-endereco="${esc(p.endereco)}">Usar este endereço</button>` : ''}
+          ${p.obs ? `<br><span class="dica">${esc(p.obs)}</span>` : ''}`));
+      }
+    } else {
+      itens.push(passo(`<strong>Suba o sistema</strong> do jeito que você usa no dia a dia (por exemplo <span class="mono">npm run dev</span> ou <span class="mono">npm start</span>). O terminal mostra o endereço, como <span class="mono">http://localhost:3000</span>: copie para os campos acima.`));
+    }
+    itens.push(passo(`<strong>Deixe esse terminal aberto</strong> e clique em <em>Conferir se está no ar</em>. Precisa ficar verde.`));
+    itens.push(passo(`<strong>Rode a esteira.</strong> Quando terminar, volte no terminal e aperte <span class="mono">Ctrl+C</span> para desligar.`));
+    caixa.innerHTML = `<strong>Antes de testar a API e o site, o sistema precisa estar rodando.</strong>
+      <ol style="margin:6px 0 0;padding-left:20px;line-height:1.5">${itens.join('')}</ol>
+      ${infos.map(i => `<div class="dica" style="margin-top:6px">ℹ ${esc(i.obs)}</div>`).join('')}
+      <div class="dica" style="margin-top:6px">Site já publicado (Netlify, Vercel)? Não precisa subir nada: coloque o endereço dele. Código e segurança não precisam do sistema rodando, só da pasta.</div>`;
+    caixa.querySelectorAll('[data-copiar]').forEach(b => b.addEventListener('click', async () => {
+      if (eletron) await eletron.copiarTexto(b.dataset.copiar); else await navigator.clipboard.writeText(b.dataset.copiar).catch(() => {});
+      status(`Copiado: ${b.dataset.copiar}`);
+    }));
+    caixa.querySelectorAll('[data-usar]').forEach(b => b.addEventListener('click', () => {
+      const papel = b.dataset.usar; const end = b.dataset.endereco;
+      if (papel === 'site' || papel === 'ambos') $('siteUrl').value = end;
+      if (papel === 'api') { $('apiBase').value = end; $('apiBase2').value = end; }
+      if (papel === 'ambos' && !$('apiBase').value) { $('apiBase').value = end + '/api'; $('apiBase2').value = end + '/api'; }
+      salvarFormulario();
+      status('Endereço preenchido');
+    }));
+  }
+  function abrirPassoAPasso(abrir = true) {
+    if (!ultimoComoSubir.length && !$('passoAPasso').innerHTML) desenharPassoAPasso();
+    $('passoAPasso').classList.toggle('escondido', !abrir);
+    $('btnPassoAPasso').setAttribute('aria-expanded', String(abrir));
+  }
+  $('btnPassoAPasso').addEventListener('click', () => abrirPassoAPasso($('passoAPasso').classList.contains('escondido')));
+
+  // Site e API respondem? Mostra verde ou vermelho ao lado do botão.
+  async function conferirNoAr() {
+    const siteUrl = $('siteUrl').value.trim(); const apiBase = $('apiBase').value.trim();
+    if (!siteUrl && !apiBase) { $('situacaoSite').textContent = ''; $('situacaoApi').textContent = ''; return { site: null, api: null }; }
+    $('situacaoSite').textContent = 'Conferindo…'; $('situacaoApi').textContent = '';
+    let r;
+    try { r = await api('/api/conferir', { method: 'POST', body: JSON.stringify({ siteUrl, apiBase }) }); } catch { return { site: null, api: null }; }
+    const marca = (x, nome) => (!x ? '' : x.ok ? `<span class="nivel" style="color:#1e7b34">● ${nome} no ar</span>` : `<span class="nivel grave" title="${esc(x.erro)}">● ${nome} fora do ar</span>`);
+    $('situacaoSite').innerHTML = marca(r.site, 'Site');
+    $('situacaoApi').innerHTML = (r.site && r.api ? ' &nbsp; ' : '') + marca(r.api, 'API');
+    return r;
+  }
+  $('btnConferir').addEventListener('click', conferirNoAr);
+
   // Detecta o projeto quando a pasta muda.
   let detectarDepois = null;
   async function detectar() {
@@ -175,6 +238,8 @@
     try {
       const r = await api('/api/detectar', { method: 'POST', body: JSON.stringify({ pasta }) });
       if (!r.ok) { alvo.innerHTML = `<span class="nivel grave">${esc(r.erro || 'Pasta não encontrada.')}</span>`; return; }
+      ultimoComoSubir = r.comoSubir || [];
+      desenharPassoAPasso();
       alvo.innerHTML = `<span class="dica">Detectado:</span> <strong>${esc(r.nome)}</strong> ${r.tags.map(t => `<span class="etiqueta">${esc(t)}</span>`).join(' ')} <span class="etiqueta">${r.arquivos} arquivos</span>${r.temPackage && !r.temNodeModules ? ' <span class="nivel medio">· sem node_modules (rode npm install para checar tipos e lint)</span>' : ''}`;
     } catch { /* ignora */ }
   }
@@ -370,6 +435,20 @@
     if (t.tenant && (!temContas || (tn.modo === 'supabase' ? !(tn.supabaseUrl && tn.supabaseAnon) : !cfg.apiBase))) faltas.push(tn.modo === 'supabase' ? 'Multi-tenant precisa do Supabase (endereço e chave anon) e das duas contas' : 'Multi-tenant precisa do endereço da API e das duas contas (aba Multi-tenant)');
     if (t.estresse && !(cfg.estresse.url || cfg.apiBase || cfg.siteUrl)) faltas.push('Estresse precisa do endereço da API ou do site');
     if (t.site && !cfg.siteUrl) faltas.push('Site e telas precisa do endereço do site');
+    // O sistema está no ar? Sem isso, API, multi-tenant, estresse e site dariam erro em tudo.
+    const precisaApi = (t.api || (t.tenant && cfg.tenant.modo !== 'supabase') || t.estresse) && cfg.apiBase;
+    const precisaSite = (t.site || (t.estresse && !cfg.apiBase)) && cfg.siteUrl;
+    if (precisaApi || precisaSite) {
+      status('Conferindo se o sistema está no ar…');
+      const no = await conferirNoAr();
+      const fora = [];
+      if (precisaApi && no.api && !no.api.ok) fora.push(`a API (${cfg.apiBase}): ${no.api.erro}`);
+      if (precisaSite && no.site && !no.site.ok) fora.push(`o site (${cfg.siteUrl}): ${no.site.erro}`);
+      if (fora.length) {
+        const ver = await dialogo({ icone: '⚠', texto: `Não consegui falar com ${fora.join(' e com ')}.\n\nSuba o sistema antes de testar: o passo a passo está na aba Novo teste. Se rodar assim, só Código e segurança vão funcionar.`, sim: 'Ver passo a passo', nao: 'Rodar assim mesmo' });
+        if (ver) { irPara('novo'); abrirPassoAPasso(true); $('passoAPasso').scrollIntoView({ block: 'nearest' }); status('Suba o sistema e confira se está no ar'); return; }
+      }
+    }
     if (faltas.length && !(await dialogo({ icone: '?', texto: `Alguns testes vão ser pulados:\n\n• ${faltas.join('\n• ')}\n\nRodar o resto assim mesmo?`, sim: 'Rodar', nao: 'Voltar' }))) return;
     if (t.estresse && cfg.estresse.usuarios > 200 && !/localhost|127\.0\.0\.1/.test(cfg.apiBase + cfg.siteUrl + (cfg.estresse.url || '')) &&
       !(await dialogo({ icone: '⚠', texto: `O estresse vai mandar ${cfg.estresse.usuarios} usuários para um servidor que não é o seu PC. Se for um servidor pago, pode gastar a cota. Continuar?`, sim: 'Continuar', nao: 'Cancelar' }))) return;
@@ -447,7 +526,7 @@
 
     const descr = {
       codigo: () => descreverArea(r, 'codigo'), seguranca: () => descreverArea(r, 'seguranca'), api: () => descreverArea(r, 'api'), tenant: () => descreverArea(r, 'tenant'),
-      estresse: () => r.estresse ? (r.estresse.quebra ? `quebra com ${r.estresse.quebra.usuarios} usuários` : `aguentou ${r.estresse.usuarios} usuários`) : '',
+      estresse: () => r.estresse ? (r.estresse.quebra ? (r.estresse.quebra.desdeInicio ? 'falhou desde o começo' : `quebra com ${r.estresse.quebra.usuarios} usuários`) : `aguentou ${r.estresse.usuarios} usuários`) : '',
       site: () => r.site ? `${r.site.paginas.length} página(s)` : ''
     };
     $('relNotas').innerHTML = Object.entries(r.areas).map(([a, n]) => `<div class="nota"><div class="r">${esc(NOMES_AREA[a])}</div><div class="n" style="color:${window.Graficos.corNota(n)}">${n}<small style="font-size:11px;color:#666;font-weight:400">/100</small></div><div class="barra"><div style="width:${n}%;background:${window.Graficos.corNota(n)}"></div></div><div class="dica">${esc(descr[a] ? descr[a]() : '')}</div></div>`).join('')
@@ -556,12 +635,12 @@
     const alvo = document.querySelector('[data-subpainel="estresse"]');
     const e = relatorio.estresse;
     if (!e) { alvo.innerHTML = ''; return; }
-    const titulo = e.quebra ? `Aguenta ${e.quebra.usuarios} pessoas ao mesmo tempo. Depois disso, ${e.quebra.motivo === 'erros' ? `${num(e.quebra.pctErro)}% das chamadas dão erro` : 'a resposta fica lenta demais'}.` : `Aguentou os ${e.usuarios} usuários sem passar do limite.`;
+    const titulo = e.quebra && e.quebra.desdeInicio ? `A rota falhou desde o começo (com ${e.quebra.usuarios} usuário${e.quebra.usuarios > 1 ? 's' : ''}): não é limite de carga, veja o problema no relatório.` : e.quebra ? `Aguenta ${e.quebra.usuarios} pessoas ao mesmo tempo. Depois disso, ${e.quebra.motivo === 'erros' ? `${num(e.quebra.pctErro)}% das chamadas dão erro` : 'a resposta fica lenta demais'}.` : `Aguentou os ${e.usuarios} usuários sem passar do limite.`;
     alvo.innerHTML = `
       <div style="font-weight:700;font-size:13px">${esc(titulo)}</div>
       <div class="dica mono">${e.automatico ? 'automático · ' : ''}${esc(e.metodo)} ${esc(e.url)} · ${esc({ rampa: 'rampa', pico: 'pico', resistencia: 'resistência' }[e.cenario])} até ${e.usuarios} usuários · ${e.duracaoS} s${e.parouPor && e.parouPor !== 'fim' ? ` · parou: ${esc(e.parouPor)}` : ''}</div>
       <div class="notas">
-        <div class="nota"><div class="n">${e.quebra ? e.quebra.usuarios : e.usuarios + '+'}</div><div class="r">usuários antes de quebrar</div></div>
+        <div class="nota"><div class="n">${e.quebra ? (e.quebra.desdeInicio ? '—' : e.quebra.usuarios) : e.usuarios + '+'}</div><div class="r">${e.quebra && e.quebra.desdeInicio ? 'falhou desde o começo' : 'usuários antes de quebrar'}</div></div>
         <div class="nota"><div class="n">${e.rpsPico}/s</div><div class="r">chamadas no pico</div></div>
         <div class="nota"><div class="n">${e.p95 >= 1000 ? num((e.p95 / 1000).toFixed(1)) + ' s' : e.p95 + ' ms'}</div><div class="r">p95 (95% abaixo disso)</div></div>
         <div class="nota"><div class="n" style="color:${e.pctErro > 1 ? '#c00000' : '#1e7b34'}">${num(e.pctErro)}%</div><div class="r">de erro (${e.total.toLocaleString('pt-BR')} chamadas)</div></div>

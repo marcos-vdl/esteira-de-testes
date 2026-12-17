@@ -265,7 +265,7 @@ class Execucao extends EventEmitter {
     if (testesRodados.includes('tenant')) areas.tenant = notaDaArea('tenant', problemas);
     if (testesRodados.includes('estresse') && resultado.estresse) {
       const q = resultado.estresse.quebra;
-      areas.estresse = q ? Math.max(10, Math.min(95, Math.round((q.usuarios / resultado.estresse.usuarios) * 100))) : notaDaArea('estresse', problemas);
+      areas.estresse = q ? (q.desdeInicio ? 5 : Math.max(10, Math.min(95, Math.round((q.usuarios / resultado.estresse.usuarios) * 100)))) : notaDaArea('estresse', problemas);
     }
     if (testesRodados.includes('site') && resultado.site) {
       const n = Object.values(resultado.site.notas).filter(x => x !== null);

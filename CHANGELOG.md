@@ -7,6 +7,10 @@
 - Novo teste **Multi-tenant**: duas contas de empresas diferentes, pela API ou direto no Supabase (tabelas abertas e policy que deixa uma empresa ver a outra).
 - Login opcional e campo de cabeçalhos extras.
 - "Método trocado" agora manda um PATCH vazio (não apaga nada).
+- Estresse: se a rota não responde (servidor desligado, endereço errado, 404), o estresse é pulado com o motivo, em vez de dizer que "quebra com 4 usuários". Falha desde o primeiro segundo aparece como falha, não como ponto de quebra.
+- **Passo a passo para deixar o sistema no ar**: lê o projeto e sugere o comando e o endereço (Express, Fastify, NestJS, Next, Vite, Expo, Angular, Python, monorepo com frontend/backend), com botões de copiar e de usar o endereço.
+- Botão **Conferir se está no ar** e aviso antes de rodar quando a API ou o site não respondem.
+- Senha de banco local (localhost, serviço do CI) não é mais tratada como senha vazada.
 
 ## 1.0.0
 

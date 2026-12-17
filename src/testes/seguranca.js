@@ -58,7 +58,15 @@ function procurarSegredos(raiz, arquivos) {
     for (const r of REGRAS) {
       r.re.lastIndex = 0;
       let m;
-      while ((m = r.re.exec(texto))) add(m.index, r.nivel, r.titulo, r.sugestao, `Encontrado: ${mascararSegredo(m[0])}. Quem tiver acesso ao código (ou ao app publicado) consegue usar.`, r.id);
+      while ((m = r.re.exec(texto))) {
+        // Banco local (localhost, 127.0.0.1, serviço do CI): senha de teste, não de produção.
+        if (r.id === 'banco-com-senha' && /@(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|postgres|mysql|db|database|redis)(:\d+)?(\/|$)/i.test(m[0])) {
+          if (/(^|\/)\.github\/|docker-compose|(^|\/)(test|tests|__tests__)\//i.test(a) || /\.(test|spec)\./i.test(a)) continue;
+          add(m.index, 'leve', 'Senha de banco local no código', 'Mesmo sendo local, prefira ler de variável de ambiente (process.env) para não acostumar a deixar senha no código.', `Encontrado: ${mascararSegredo(m[0])} (banco local, provavelmente de teste).`, 'banco-local');
+          continue;
+        }
+        add(m.index, r.nivel, r.titulo, r.sugestao, `Encontrado: ${mascararSegredo(m[0])}. Quem tiver acesso ao código (ou ao app publicado) consegue usar.`, r.id);
+      }
     }
     JWT.lastIndex = 0;
     let j;

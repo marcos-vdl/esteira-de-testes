@@ -9,6 +9,7 @@ const { criarHistorico } = require('./src/historico');
 const { detectar } = require('./src/testes/codigo');
 const { importarRotas } = require('./src/testes/api');
 const { descobrirRotas } = require('./src/testes/descobrir');
+const { comoSubir, conferir } = require('./src/comoSubir');
 const { testarChave, MODELO_PADRAO } = require('./src/ia');
 const { gerarHtml } = require('./src/exportar');
 const { version } = require('./package.json');
@@ -64,7 +65,7 @@ function criarApp({ dadosDir, navegador = null } = {}) {
     if (!pasta) return res.json({ ok: false });
     const p = path.resolve(pasta);
     if (!fs.existsSync(p) || !fs.statSync(p).isDirectory()) return res.json({ ok: false, erro: 'Pasta não encontrada.' });
-    res.json({ ok: true, ...detectar(p) });
+    res.json({ ok: true, ...detectar(p), comoSubir: comoSubir(p) });
   });
 
   // Formulário da última vez (para não digitar tudo de novo) e a chave do Gemini.
@@ -87,6 +88,13 @@ function criarApp({ dadosDir, navegador = null } = {}) {
       const r = await testarChave({ chave: (req.body && req.body.chaveIa) || c.chaveIa, modelo: (req.body && req.body.modeloIa) || c.modeloIa || MODELO_PADRAO });
       res.json(r);
     } catch (e) { res.json({ ok: false, erro: e.message }); }
+  });
+
+  // O site e a API estão no ar?
+  app.post('/api/conferir', async (req, res) => {
+    const b = req.body || {};
+    const [site, api] = await Promise.all([conferir(String(b.siteUrl || '').trim()), conferir(String(b.apiBase || '').trim())]);
+    res.json({ site, api });
   });
 
   app.post('/api/descobrir', async (req, res) => {

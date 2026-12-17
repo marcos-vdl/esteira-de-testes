@@ -43,6 +43,7 @@
       <div>
         <button type="button" class="menu-btn" aria-haspopup="true" aria-expanded="false" data-menu="menuAjuda">A<u>j</u>uda</button>
         <div class="menu-lista" id="menuAjuda" role="menu">
+          <button type="button" role="menuitem" data-acao="passo">Passo a passo: deixar o sistema no ar</button>
           <button type="button" role="menuitem" data-acao="atualizar">Procurar atualização</button>
           <button type="button" role="menuitem" data-acao="sobre">Sobre</button>
         </div>
@@ -78,6 +79,13 @@
           </div>
         </div>
         <div class="linha" style="margin-top:8px" id="detectado"><span class="dica">Deixe em branco o que não quiser testar.</span></div>
+        <div class="linha" style="margin-top:6px">
+          <button type="button" class="btn pequeno" id="btnConferir">Conferir se está no ar</button>
+          <span id="situacaoSite"></span><span id="situacaoApi"></span>
+          <span class="cresce"></span>
+          <button type="button" class="btn pequeno" id="btnPassoAPasso" aria-expanded="false" aria-controls="passoAPasso">Passo a passo: deixar o sistema no ar</button>
+        </div>
+        <div id="passoAPasso" class="escondido" style="margin-top:8px;border:1px solid #b9c9e8;background:#f4f8ff;padding:8px 10px"></div>
       </fieldset>
 
       <fieldset>
