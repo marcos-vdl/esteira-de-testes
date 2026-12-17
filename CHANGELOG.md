@@ -10,6 +10,8 @@
 - Estresse: se a rota não responde (servidor desligado, endereço errado, 404), o estresse é pulado com o motivo, em vez de dizer que "quebra com 4 usuários". Falha desde o primeiro segundo aparece como falha, não como ponto de quebra.
 - **Passo a passo para deixar o sistema no ar**: lê o projeto e sugere o comando e o endereço (Express, Fastify, NestJS, Next, Vite, Expo, Angular, Python, monorepo com frontend/backend), com botões de copiar e de usar o endereço.
 - Botão **Conferir se está no ar** e aviso antes de rodar quando a API ou o site não respondem.
+- Site fora do ar: o relatório diz o motivo em português ("nada rodando nesse endereço") e aponta o passo a passo, em vez de uma aba vazia.
+- Parte pulada de um teste aparece dentro do próprio cartão da nota.
 - Senha de banco local (localhost, serviço do CI) não é mais tratada como senha vazada.
 
 ## 1.0.0

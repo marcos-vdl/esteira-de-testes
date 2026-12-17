@@ -529,8 +529,8 @@
       estresse: () => r.estresse ? (r.estresse.quebra ? (r.estresse.quebra.desdeInicio ? 'falhou desde o começo' : `quebra com ${r.estresse.quebra.usuarios} usuários`) : `aguentou ${r.estresse.usuarios} usuários`) : '',
       site: () => r.site ? `${r.site.paginas.length} página(s)` : ''
     };
-    $('relNotas').innerHTML = Object.entries(r.areas).map(([a, n]) => `<div class="nota"><div class="r">${esc(NOMES_AREA[a])}</div><div class="n" style="color:${window.Graficos.corNota(n)}">${n}<small style="font-size:11px;color:#666;font-weight:400">/100</small></div><div class="barra"><div style="width:${n}%;background:${window.Graficos.corNota(n)}"></div></div><div class="dica">${esc(descr[a] ? descr[a]() : '')}</div></div>`).join('')
-      + Object.entries(r.pulados || {}).map(([a, m]) => `<div class="nota" style="opacity:.75"><div class="r">${esc(NOMES_AREA[a] || a)}</div><div class="dica" style="margin-top:6px">Pulado: ${esc(m)}</div></div>`).join('');
+    $('relNotas').innerHTML = Object.entries(r.areas).map(([a, n]) => `<div class="nota"><div class="r">${esc(NOMES_AREA[a])}</div><div class="n" style="color:${window.Graficos.corNota(n)}">${n}<small style="font-size:11px;color:#666;font-weight:400">/100</small></div><div class="barra"><div style="width:${n}%;background:${window.Graficos.corNota(n)}"></div></div><div class="dica">${esc(descr[a] ? descr[a]() : '')}</div>${r.pulados && r.pulados[a] ? `<div class="dica" style="margin-top:3px" title="${esc(r.pulados[a])}">Parte pulada: ${esc(r.pulados[a])}</div>` : ''}</div>`).join('')
+      + Object.entries(r.pulados || {}).filter(([a]) => !(a in r.areas)).map(([a, m]) => `<div class="nota" style="opacity:.75"><div class="r">${esc(NOMES_AREA[a] || a)}</div><div class="dica" style="margin-top:6px">Pulado: ${esc(m)}</div></div>`).join('');
 
     const cmp = r.comparacao;
     $('relComparacao').classList.toggle('escondido', !cmp);
@@ -654,6 +654,14 @@
     if (!s) { alvo.innerHTML = ''; return; }
     const n = s.notas;
     const A = window.Graficos.anel;
+    const abriu = s.paginas.some(p => p.status && p.status < 400);
+    if (!abriu) {
+      const p = s.paginas[0] || {};
+      alvo.innerHTML = `<div class="aviso-xp erro-xp"><span aria-hidden="true">⚠</span><span><strong>O site não abriu</strong>${p.erro ? `: ${esc(p.erro)}` : p.status ? `: respondeu ${p.status}` : ''}.<br>Endereço testado: <span class="mono">${esc(s.url)}</span><br>Sem o site no ar não há notas nem prints. Suba o site (Novo teste → <em>Passo a passo</em>) ou use o endereço publicado, e rode de novo.</span></div>
+        <div class="linha"><button type="button" class="btn" id="btnPassoDoSite">Ver passo a passo</button></div>`;
+      $('btnPassoDoSite').addEventListener('click', () => { irPara('novo'); abrirPassoAPasso(true); });
+      return;
+    }
     alvo.innerHTML = `
       <div class="linha" style="justify-content:space-around;background:#fff;border:1px solid #d0d0bf;padding:10px">${A(n.velocidade, 'Velocidade')}${A(n.acessibilidade, 'Acessibilidade')}${A(n.boasPraticas, 'Boas práticas')}${A(n.seo, 'SEO')}</div>
       <fieldset><legend>Prints automáticos</legend><div class="prints">${(s.prints || []).map(p => `<figure class="${esc(p.tipo)}"><img src="/api/historico/${esc(relatorio.id)}/print/${esc(p.arquivo)}" alt="Print de ${esc(p.pagina)} no ${esc(p.tipo)}" loading="lazy"><figcaption>${esc(p.pagina)} · ${esc(p.tipo)}</figcaption></figure>`).join('') || '<span class="dica">Sem prints.</span>'}</div></fieldset>

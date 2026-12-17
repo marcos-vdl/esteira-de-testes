@@ -73,6 +73,22 @@ function auditoriaNaPagina() {
 }
 const AUDITORIA = `(${auditoriaNaPagina.toString()})()`;
 
+// Erros do Chromium em português.
+const ERROS_NAVEGADOR = {
+  ERR_CONNECTION_REFUSED: 'nada rodando nesse endereço (o site está ligado?)',
+  ERR_NAME_NOT_RESOLVED: 'esse endereço não existe',
+  ERR_CONNECTION_TIMED_OUT: 'o site não respondeu a tempo',
+  ERR_TIMED_OUT: 'o site não respondeu a tempo',
+  ERR_INTERNET_DISCONNECTED: 'sem internet',
+  ERR_ADDRESS_UNREACHABLE: 'endereço inalcançável',
+  ERR_CONNECTION_RESET: 'a conexão caiu no meio',
+  ERR_SSL_PROTOCOL_ERROR: 'erro no HTTPS do site',
+  ERR_CERT_AUTHORITY_INVALID: 'certificado HTTPS inválido',
+  ERR_CERT_DATE_INVALID: 'certificado HTTPS vencido',
+  ERR_CERT_COMMON_NAME_INVALID: 'certificado HTTPS de outro endereço'
+};
+const traduzir = (e) => { const c = String(e || '').match(/ERR_[A-Z_]+/); return c ? `${ERROS_NAVEGADOR[c[0]] || c[0]} (${c[0]})` : String(e || ''); };
+
 const kb = (b) => b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.round(b / 1024)} KB`;
 const caminhoDe = (u) => { try { const x = new URL(u); return (x.pathname + x.search) || '/'; } catch { return u; } };
 const limitar = (n, min = 0) => Math.max(min, Math.min(100, Math.round(n)));
@@ -119,9 +135,19 @@ async function testarSite(entrada, { navegador, log = () => {}, parar = () => fa
     const aba = await navegador.abrir(url, { largura: 1366, altura: 820 });
     try {
       if (aba.erro || aba.status >= 400) {
-        log(`${caminho} → ${aba.status || aba.erro}`, 'erro');
-        problemas.push(problema({ nivel: paginas.length === 0 ? 'grave' : 'medio', area: 'site', regra: 'pagina', titulo: `A página ${caminho} não abriu (${aba.status || aba.erro})`, onde: caminho, sugestao: 'Confira se o site está no ar e se o endereço está certo.' }));
-        paginas.push({ caminho, status: aba.status || 0, erro: aba.erro || '' });
+        const motivo = aba.status ? `respondeu ${aba.status}` : traduzir(aba.erro);
+        log(`${caminho} → ${motivo}`, 'erro');
+        const primeira = paginas.length === 0;
+        const foraDoAr = !aba.status && /REFUSED|NOT_RESOLVED|TIMED_OUT|UNREACHABLE|DISCONNECTED/.test(String(aba.erro));
+        problemas.push(problema({
+          nivel: primeira ? 'grave' : 'medio', area: 'site', regra: 'pagina',
+          titulo: primeira && foraDoAr ? `O site não abriu: ${motivo}` : `A página ${caminho} não abriu: ${motivo}`,
+          onde: url,
+          detalhe: primeira && foraDoAr ? 'Sem o site no ar, não dá para medir velocidade, acessibilidade nem tirar os prints.' : '',
+          sugestao: primeira && foraDoAr ? 'Suba o site antes de testar (Novo teste → "Passo a passo: deixar o sistema no ar") ou use o endereço do site publicado, como o da Netlify ou do GitHub Pages.' : 'Confira se o endereço está certo e se a página existe.'
+        }));
+        paginas.push({ caminho, status: aba.status || 0, erro: aba.status ? '' : traduzir(aba.erro) });
+        if (primeira && foraDoAr) break; // sem o site no ar, não adianta continuar
         continue;
       }
       const a = await aba.avaliar(AUDITORIA);

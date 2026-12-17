@@ -125,7 +125,7 @@ node test/fixtures/api-com-falhas.js 3999
 npm run build   # gera o instalador em dist/
 ```
 
-### Versões automáticas 
+### Versões automáticas (igual ao Migrador)
 
 **Só vira versão o commit cuja mensagem começa com `Atualização`.** O número sobe sozinho:
 
