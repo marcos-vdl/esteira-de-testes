@@ -7,7 +7,7 @@ const path = require('path');
 const IGNORAR = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.expo', 'out', 'coverage', '.cache', 'vendor', '.turbo', '.vercel', '.netlify', 'android', 'ios', '__pycache__', '.venv', 'venv']);
 
 const NIVEIS = ['grave', 'medio', 'leve'];
-const AREAS = ['codigo', 'seguranca', 'api', 'estresse', 'site'];
+const AREAS = ['codigo', 'seguranca', 'api', 'tenant', 'estresse', 'site'];
 
 let contador = 0;
 // Um problema encontrado. "trecho" mostra as linhas do arquivo; "sugestao" é a dica fixa de correção.

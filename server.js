@@ -8,6 +8,7 @@ const { Execucao, ETAPAS } = require('./src/esteira');
 const { criarHistorico } = require('./src/historico');
 const { detectar } = require('./src/testes/codigo');
 const { importarRotas } = require('./src/testes/api');
+const { descobrirRotas } = require('./src/testes/descobrir');
 const { testarChave, MODELO_PADRAO } = require('./src/ia');
 const { gerarHtml } = require('./src/exportar');
 const { version } = require('./package.json');
@@ -88,6 +89,13 @@ function criarApp({ dadosDir, navegador = null } = {}) {
     } catch (e) { res.json({ ok: false, erro: e.message }); }
   });
 
+  app.post('/api/descobrir', async (req, res) => {
+    const b = req.body || {};
+    const pasta = String(b.pasta || '').trim();
+    const ok = pasta && fs.existsSync(pasta) && fs.statSync(pasta).isDirectory();
+    try { res.json(await descobrirRotas({ pasta: ok ? path.resolve(pasta) : '', base: String(b.base || '').trim() })); } catch (e) { res.status(400).json({ erro: e.message }); }
+  });
+
   app.post('/api/importar', (req, res) => {
     try { res.json({ ok: true, ...importarRotas(req.body) }); } catch (e) { res.status(400).json({ ok: false, erro: e.message }); }
   });
@@ -96,7 +104,7 @@ function criarApp({ dadosDir, navegador = null } = {}) {
   app.post('/api/rodadas', (req, res) => {
     const cfg = req.body || {};
     const t = cfg.testes || {};
-    if (!t.codigo && !t.api && !t.estresse && !t.site) return res.status(400).json({ erro: 'Marque pelo menos um teste.' });
+    if (!t.codigo && !t.api && !t.tenant && !t.estresse && !t.site) return res.status(400).json({ erro: 'Marque pelo menos um teste.' });
     if ([...execucoes.values()].some(e => !e.terminou)) return res.status(409).json({ erro: 'Já tem uma esteira rodando. Espere terminar ou pare a atual.' });
     const c = lerConfig();
     const ex = new Execucao(cfg, { historico, navegador, chaveIa: c.chaveIa, modeloIa: c.modeloIa || MODELO_PADRAO });

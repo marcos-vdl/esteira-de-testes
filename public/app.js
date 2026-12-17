@@ -5,12 +5,13 @@
   const { esc, num } = window.Graficos;
   const eletron = window.electronAPI || null;
 
-  const NOMES_AREA = { codigo: 'Código', seguranca: 'Segurança', api: 'API', estresse: 'Estresse', site: 'Site e telas' };
+  const NOMES_AREA = { codigo: 'Código', seguranca: 'Segurança', api: 'API', tenant: 'Multi-tenant', estresse: 'Estresse', site: 'Site e telas' };
   const NOMES_NIVEL = { grave: 'Grave', medio: 'Médio', leve: 'Leve' };
   const ICONES = {
     preparar: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#ffd94a" stroke="#b58b00"/>',
     codigo: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5" fill="none" stroke="#0a246a" stroke-width="2.2"/>',
     seguranca: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="#7fb3ff" stroke="#0a246a"/>',
+    tenant: '<rect x="2" y="8" width="8" height="13" fill="#7fb3ff" stroke="#0a246a"/><rect x="14" y="4" width="8" height="17" fill="#ffd94a" stroke="#b58b00"/><path d="M10 14h4" stroke="#c0392b" stroke-width="2" stroke-dasharray="1.5 1.5"/>',
     api: '<circle cx="6" cy="12" r="3" fill="#36b31f"/><circle cx="18" cy="6" r="3" fill="#316ac5"/><circle cx="18" cy="18" r="3" fill="#e97f62"/><path d="M8.5 11l7-4M8.5 13l7 4" stroke="#555" stroke-width="1.6"/>',
     estresse: '<path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#ffcf33" stroke="#b58b00"/>',
     site: '<rect x="3" y="4" width="18" height="13" rx="1.5" fill="#cfe2ff" stroke="#0a246a"/><path d="M8 21h8M12 17v4" stroke="#0a246a" stroke-width="1.6"/>',
@@ -116,10 +117,10 @@
   }));
 
   // ---------- Formulário (salvo para a próxima vez) ----------
-  const camposSimples = ['pasta', 'siteUrl', 'apiBase', 'token', 'loginCaminho', 'loginCorpo', 'eMetodo', 'eCaminho', 'eUsuarios', 'eDuracao', 'eRampa', 'eCorpo', 'eErroPct', 'eTempoMs'];
-  const caixas = ['tCodigo', 'tApi', 'tEstresse', 'tSite', 'tIa', 'automaticos', 'eLimErro', 'eLimTempo', 'ePararNoLimite', 'eComToken'];
+  const camposSimples = ['pasta', 'siteUrl', 'apiBase', 'token', 'loginCaminho', 'loginCorpo', 'cabecalhos', 'eMetodo', 'eCaminho', 'eUsuarios', 'eDuracao', 'eRampa', 'eCorpo', 'eErroPct', 'eTempoMs', 'sbUrl', 'sbAnon', 'aEmail', 'aSenha', 'aToken', 'bEmail', 'bSenha', 'bToken'];
+  const caixas = ['tCodigo', 'tApi', 'tTenant', 'tEstresse', 'tSite', 'tIa', 'automaticos', 'eLimErro', 'eLimTempo', 'ePararNoLimite', 'eComToken'];
   function lerFormulario() {
-    const f = { rotas: estado.rotas, cenario: (document.querySelector('input[name="cenario"]:checked') || {}).value || 'rampa' };
+    const f = { rotas: estado.rotas, cenario: (document.querySelector('input[name="cenario"]:checked') || {}).value || 'rampa', tModo: (document.querySelector('input[name="tModo"]:checked') || {}).value || 'api' };
     for (const c of camposSimples) f[c] = $(c).value;
     for (const c of caixas) f[c] = $(c).checked;
     return f;
@@ -131,6 +132,9 @@
     $('apiBase2').value = $('apiBase').value;
     const r = document.querySelector(`input[name="cenario"][value="${f.cenario}"]`);
     if (r) r.checked = true;
+    const m = document.querySelector(`input[name="tModo"][value="${f.tModo}"]`);
+    if (m) m.checked = true;
+    mostrarModoTenant();
     estado.rotas = Array.isArray(f.rotas) ? f.rotas : [];
     desenharRotas();
   }
@@ -139,7 +143,12 @@
     clearTimeout(salvarDepois);
     salvarDepois = setTimeout(() => api('/api/config', { method: 'POST', body: JSON.stringify({ formulario: lerFormulario() }) }).catch(() => {}), 600);
   }
-  document.querySelectorAll('#painel-novo input, #painel-requisicoes input:not([type="file"]), #painel-estresse input, #painel-estresse select').forEach(el => {
+  function mostrarModoTenant() {
+    const supa = ((document.querySelector('input[name="tModo"]:checked') || {}).value) === 'supabase';
+    $('camposSupabase').classList.toggle('escondido', !supa);
+  }
+  document.querySelectorAll('input[name="tModo"]').forEach(r => r.addEventListener('change', mostrarModoTenant));
+  document.querySelectorAll('#painel-novo input, #painel-requisicoes input:not([type="file"]), #painel-requisicoes textarea, #painel-tenant input, #painel-estresse input, #painel-estresse select').forEach(el => {
     el.addEventListener('change', () => { salvarFormulario(); atualizarDicas(); if (el.closest('#painel-estresse')) desenharCarga(); });
     if (el.type === 'number' || el.type === 'text' || !el.type) el.addEventListener('input', () => { if (el.closest('#painel-estresse')) desenharCarga(); });
   });
@@ -149,8 +158,11 @@
 
   function atualizarDicas() {
     const n = estado.rotas.filter(r => r.caminho).length;
-    $('dicaApi').textContent = n ? `${n} rota(s) configurada(s) + testes automáticos de segurança.` : 'Nenhuma rota ainda: configure na aba Requisições.';
-    $('dicaEstresse').textContent = $('eCaminho').value ? `${$('eUsuarios').value} usuários · ${$('eDuracao').value} s em ${$('eMetodo').value} ${$('eCaminho').value}` : 'Configure a rota na aba Estresse.';
+    $('dicaApi').textContent = n ? `${n} rota(s) configurada(s) + testes automáticos de segurança.` : 'Sem rotas configuradas: acha sozinho no código ou no Swagger (só as GET).';
+    $('dicaEstresse').textContent = $('eCaminho').value ? `${$('eUsuarios').value} usuários · ${$('eDuracao').value} s em ${$('eMetodo').value} ${$('eCaminho').value}` : `Automático: ${$('eUsuarios').value} usuários · ${$('eDuracao').value} s na rota GET mais simples.`;
+    const supa = ((document.querySelector('input[name="tModo"]:checked') || {}).value) === 'supabase';
+    const contas = ($('aEmail').value || $('aToken').value) && ($('bEmail').value || $('bToken').value);
+    $('dicaTenant').textContent = contas ? `Contas A e B prontas · ${supa ? 'direto no Supabase' : 'pela API'}.` : 'Uma empresa vê os dados da outra? Precisa de duas contas (aba Multi-tenant).';
     $('totalRotas').textContent = n ? `· ${n} rota(s)` : '';
   }
 
@@ -212,6 +224,20 @@
     const campos = document.querySelectorAll('#tabelaRotas [data-k="caminho"]');
     if (campos.length) campos[campos.length - 1].focus();
   });
+  $('btnDescobrir').addEventListener('click', async () => {
+    if (!$('pasta').value.trim() && !$('apiBase').value.trim()) return avisar('Preencha a pasta do projeto ou o endereço da API (aba Novo teste) para eu procurar as rotas.', 'ℹ');
+    status('Procurando rotas…');
+    try {
+      const r = await api('/api/descobrir', { method: 'POST', body: JSON.stringify({ pasta: $('pasta').value.trim(), base: $('apiBase').value.trim() }) });
+      if (!r.rotas.length) { status('Nenhuma rota achada'); return avisar('Não achei rotas no código nem um Swagger na API. Adicione na mão ou importe do Postman.', 'ℹ'); }
+      const novas = r.rotas.filter(x => !estado.rotas.some(y => y.metodo === x.metodo && y.caminho === x.caminho)).map(x => ({ ...x, esperado: x.metodo === 'POST' ? 201 : 200, tempoMax: 500 }));
+      estado.rotas = [...estado.rotas, ...novas];
+      desenharRotas(); salvarFormulario();
+      status(`${novas.length} rota(s) achadas no ${r.fonte}`);
+      avisar(`Achei ${r.rotas.length} rota(s) no ${r.fonte} e coloquei ${novas.length} nova(s) na tabela.\n\nConfira o status esperado, marque "Com login" nas que precisam e apague as que não quer testar. Rotas POST, PUT e DELETE são chamadas de verdade.`, '✔');
+    } catch (e) { avisar(e.message); }
+  });
+
   $('arquivoImportar').addEventListener('change', async (e) => {
     const arq = e.target.files[0];
     e.target.value = '';
@@ -248,11 +274,17 @@
     let eCorpo;
     if (f.eCorpo.trim()) { try { eCorpo = JSON.parse(f.eCorpo); } catch { throw new Error('O corpo do estresse não é um JSON válido.'); } }
     const ec = f.eCaminho.trim();
+    const cabecalhos = {};
+    for (const linha of f.cabecalhos.split('\n')) {
+      const i = linha.indexOf(':');
+      if (i > 0 && linha.slice(0, i).trim()) cabecalhos[linha.slice(0, i).trim()] = linha.slice(i + 1).trim();
+    }
     return {
       pasta: f.pasta.trim(), siteUrl: f.siteUrl.trim(), apiBase: f.apiBase.trim(),
-      testes: { codigo: f.tCodigo, api: f.tApi, estresse: f.tEstresse, site: f.tSite },
+      testes: { codigo: f.tCodigo, api: f.tApi, tenant: f.tTenant, estresse: f.tEstresse, site: f.tSite },
+      tenant: { modo: f.tModo, supabaseUrl: f.sbUrl.trim(), supabaseAnon: f.sbAnon.trim(), contaA: { email: f.aEmail.trim(), senha: f.aSenha, token: f.aToken.trim() }, contaB: { email: f.bEmail.trim(), senha: f.bSenha, token: f.bToken.trim() } },
       ia: f.tIa,
-      api: { token: f.token.trim(), login: f.loginCaminho.trim() ? { caminho: f.loginCaminho.trim(), corpo: loginCorpo || {} } : null, rotas: estado.rotas.filter(r => r.caminho), automaticos: f.automaticos },
+      api: { token: f.token.trim(), cabecalhos, login: f.loginCaminho.trim() ? { caminho: f.loginCaminho.trim(), corpo: loginCorpo || {} } : null, rotas: estado.rotas.filter(r => r.caminho), automaticos: f.automaticos },
       estresse: {
         ...(/^https?:\/\//i.test(ec) ? { url: ec } : { caminho: ec }), metodo: f.eMetodo, corpo: eCorpo,
         ...cfgEstresse(), pararErroPct: f.eLimErro ? Number(f.eErroPct) || 5 : 0, pararTempoMs: f.eLimTempo ? Number(f.eTempoMs) || 3000 : 0,
@@ -329,11 +361,14 @@
     let cfg;
     try { cfg = montarConfig(); } catch (e) { return avisar(e.message); }
     const t = cfg.testes;
-    if (!t.codigo && !t.api && !t.estresse && !t.site) return avisar('Marque pelo menos um teste.');
+    if (!t.codigo && !t.api && !t.tenant && !t.estresse && !t.site) return avisar('Marque pelo menos um teste.');
     const faltas = [];
     if (t.codigo && !cfg.pasta) faltas.push('Código e segurança precisa da pasta do projeto');
-    if (t.api && (!cfg.apiBase || !cfg.api.rotas.length)) faltas.push('Requisições precisa do endereço da API e de pelo menos uma rota');
-    if (t.estresse && !(cfg.estresse.url || (cfg.estresse.caminho && (cfg.apiBase || cfg.siteUrl)))) faltas.push('Estresse precisa de uma rota (aba Estresse)');
+    if (t.api && !cfg.apiBase) faltas.push('Requisições precisa do endereço da API');
+    const tn = cfg.tenant;
+    const temContas = (tn.contaA.email || tn.contaA.token) && (tn.contaB.email || tn.contaB.token);
+    if (t.tenant && (!temContas || (tn.modo === 'supabase' ? !(tn.supabaseUrl && tn.supabaseAnon) : !cfg.apiBase))) faltas.push(tn.modo === 'supabase' ? 'Multi-tenant precisa do Supabase (endereço e chave anon) e das duas contas' : 'Multi-tenant precisa do endereço da API e das duas contas (aba Multi-tenant)');
+    if (t.estresse && !(cfg.estresse.url || cfg.apiBase || cfg.siteUrl)) faltas.push('Estresse precisa do endereço da API ou do site');
     if (t.site && !cfg.siteUrl) faltas.push('Site e telas precisa do endereço do site');
     if (faltas.length && !(await dialogo({ icone: '?', texto: `Alguns testes vão ser pulados:\n\n• ${faltas.join('\n• ')}\n\nRodar o resto assim mesmo?`, sim: 'Rodar', nao: 'Voltar' }))) return;
     if (t.estresse && cfg.estresse.usuarios > 200 && !/localhost|127\.0\.0\.1/.test(cfg.apiBase + cfg.siteUrl + (cfg.estresse.url || '')) &&
@@ -405,13 +440,13 @@
     const c = r.contagem;
     const total = c.grave + c.medio + c.leve;
     $('relTitulo').textContent = total === 0 ? `${r.projeto.nome}: nenhum problema encontrado` : c.grave ? `${r.projeto.nome}: ${total} problemas, ${c.grave} grave${c.grave > 1 ? 's' : ''}. Comece pelos graves.` : `${r.projeto.nome}: ${total} problemas, nenhum grave.`;
-    $('relSub').textContent = `${dataBr(r.criadoEm)} · ${duracao(r.duracaoMs)}${r.parado ? ' · parado antes do fim' : ''}${r.notaGeral !== null ? ` · nota geral ${r.notaGeral}/100` : ''}${r.comIa ? ' · com sugestões do Gemini' : ''}`;
+    $('relSub').textContent = `${dataBr(r.criadoEm)} · ${duracao(r.duracaoMs)}${r.parado ? ' · parado antes do fim' : ''}${r.notaGeral !== null ? ` · nota geral ${r.notaGeral}/100` : ''}${r.comIa ? ' · com sugestões do Gemini' : ''}${r.rotasDescobertas ? ` · ${r.rotasDescobertas.total} rotas achadas sozinho (${r.rotasDescobertas.fonte})` : ''}`;
     const graves = c.grave;
     $('contaGraves').textContent = graves;
     $('contaGraves').classList.toggle('escondido', !graves);
 
     const descr = {
-      codigo: () => descreverArea(r, 'codigo'), seguranca: () => descreverArea(r, 'seguranca'), api: () => descreverArea(r, 'api'),
+      codigo: () => descreverArea(r, 'codigo'), seguranca: () => descreverArea(r, 'seguranca'), api: () => descreverArea(r, 'api'), tenant: () => descreverArea(r, 'tenant'),
       estresse: () => r.estresse ? (r.estresse.quebra ? `quebra com ${r.estresse.quebra.usuarios} usuários` : `aguentou ${r.estresse.usuarios} usuários`) : '',
       site: () => r.site ? `${r.site.paginas.length} página(s)` : ''
     };
@@ -524,7 +559,7 @@
     const titulo = e.quebra ? `Aguenta ${e.quebra.usuarios} pessoas ao mesmo tempo. Depois disso, ${e.quebra.motivo === 'erros' ? `${num(e.quebra.pctErro)}% das chamadas dão erro` : 'a resposta fica lenta demais'}.` : `Aguentou os ${e.usuarios} usuários sem passar do limite.`;
     alvo.innerHTML = `
       <div style="font-weight:700;font-size:13px">${esc(titulo)}</div>
-      <div class="dica mono">${esc(e.metodo)} ${esc(e.url)} · ${esc({ rampa: 'rampa', pico: 'pico', resistencia: 'resistência' }[e.cenario])} até ${e.usuarios} usuários · ${e.duracaoS} s${e.parouPor && e.parouPor !== 'fim' ? ` · parou: ${esc(e.parouPor)}` : ''}</div>
+      <div class="dica mono">${e.automatico ? 'automático · ' : ''}${esc(e.metodo)} ${esc(e.url)} · ${esc({ rampa: 'rampa', pico: 'pico', resistencia: 'resistência' }[e.cenario])} até ${e.usuarios} usuários · ${e.duracaoS} s${e.parouPor && e.parouPor !== 'fim' ? ` · parou: ${esc(e.parouPor)}` : ''}</div>
       <div class="notas">
         <div class="nota"><div class="n">${e.quebra ? e.quebra.usuarios : e.usuarios + '+'}</div><div class="r">usuários antes de quebrar</div></div>
         <div class="nota"><div class="n">${e.rpsPico}/s</div><div class="r">chamadas no pico</div></div>
@@ -573,7 +608,7 @@
     try { lista = await api('/api/historico'); } catch (e) { return status(e.message); }
     const corpo = $('listaHistorico');
     corpo.innerHTML = lista.length ? '' : '<tr><td colspan="8" class="vazio">Nenhuma rodada ainda.</td></tr>';
-    const nomes = { codigo: 'Código', api: 'API', estresse: 'Estresse', site: 'Site' };
+    const nomes = { codigo: 'Código', api: 'API', tenant: 'Multi-tenant', estresse: 'Estresse', site: 'Site' };
     for (const h of lista) {
       const tr = document.createElement('tr');
       const c = h.contagem || {};

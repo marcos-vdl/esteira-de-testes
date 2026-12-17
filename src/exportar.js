@@ -2,7 +2,7 @@
 const fs = require('fs');
 
 const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const NOMES_AREA = { codigo: 'Código', seguranca: 'Segurança', api: 'API', estresse: 'Estresse', site: 'Site e telas' };
+const NOMES_AREA = { codigo: 'Código', seguranca: 'Segurança', api: 'API', tenant: 'Multi-tenant', estresse: 'Estresse', site: 'Site e telas' };
 const NOMES_NIVEL = { grave: 'Grave', medio: 'Médio', leve: 'Leve' };
 const corNota = (n) => (n >= 80 ? '#1e7b34' : n >= 50 ? '#9a6a00' : '#b3261e');
 

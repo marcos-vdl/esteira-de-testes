@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+- Rotas da API achadas sozinho (Swagger ou código: Express, Fastify, Koa, NestJS, Next.js) quando nenhuma foi configurada; só GET, e descobre quais pedem login.
+- Estresse automático: sem rota escolhida, usa a GET mais simples da API ou a página inicial do site.
+- Novo teste **Multi-tenant**: duas contas de empresas diferentes, pela API ou direto no Supabase (tabelas abertas e policy que deixa uma empresa ver a outra).
+- Login opcional e campo de cabeçalhos extras.
+- "Método trocado" agora manda um PATCH vazio (não apaga nada).
+
 ## 1.0.0
 
 Primeira versão.

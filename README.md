@@ -24,7 +24,7 @@ Aplicativo desktop que passa um sistema por uma **esteira de testes**: código, 
 
 ## ✨ O que ele testa
 
-Você informa a **pasta do projeto**, o **endereço do site** e o **endereço da API** (o que tiver) e marca os testes.
+Você informa a **pasta do projeto**, o **endereço do site** e o **endereço da API** (o que tiver) e marca os testes. O resto pode ficar em branco: **sem rotas configuradas, a esteira acha sozinha**, e o estresse escolhe a rota sozinho.
 
 ### 🧩 Código e segurança (precisa da pasta)
 - **Erros de tipo** (TypeScript `tsc --noEmit`) e **lint** (ESLint), usando as versões do próprio projeto
@@ -37,18 +37,25 @@ Você informa a **pasta do projeto**, o **endereço do site** e o **endereço da
 
 ### 🔌 Requisições de API
 - Chama cada rota e confere **status, tempo máximo e JSON válido**
+- **Acha as rotas sozinho**: no Swagger/OpenAPI da API no ar ou lendo o código (Express, Fastify, Koa, NestJS e rotas do Next.js). As achadas sozinho são testadas só com GET, para não criar nem apagar nada; descobre também quais pedem login
 - Importa rotas do **Postman** (coleção v2) ou do **Swagger/OpenAPI** (JSON)
-- Faz login antes (POST no endereço de login) e usa o token nas rotas marcadas
+- Login **opcional**: token pronto ou login antes (POST), e **cabeçalhos extras** (ex.: `apikey` do Supabase, `X-Tenant-Id`)
 - **Testes automáticos em toda rota**, o que um atacante tentaria:
   - chamar **sem login** e com **token falso**
   - **campos faltando** (deveria ser 400, não 500)
   - **texto de 5 MB** num campo
   - **aspas e SQL** no endereço e no corpo (detecta erro de banco vazando: sinal de SQL injection)
-  - **método trocado** (um `GET` vira `DELETE`, sem login)
+  - **método trocado** (um `PATCH` vazio onde não devia, sem login)
   - **CORS** devolvendo qualquer site com cookies
   - erro mostrando o **rastro do código** e cabeçalho `X-Powered-By`
 
+### 🏢 Multi-tenant (empresas separadas)
+Para sistemas com várias empresas no mesmo banco (lojas, clínicas, estabelecimentos). A esteira entra com **duas contas de empresas diferentes** e confere se uma vê os dados da outra. **Só lê**: não cria, não muda e não apaga nada.
+- **Pela API do sistema:** compara as listagens das duas contas (pela coluna da empresa, como `empresa_id`/`estabelecimento_id`, ou pelos ids) e tenta **abrir pelo id um registro da empresa A logado como B**
+- **Direto no Supabase:** lê cada tabela com a conta A, com a B e **sem login**. Aponta tabela aberta para qualquer um (grave se tiver e-mail, telefone, CPF…) e **policy (RLS) que deixa uma empresa ver a outra**
+
 ### ⚡ Estresse e carga
+- **Automático** se você não escolher a rota: usa a rota GET mais simples da API (ou a página inicial do site)
 - Gerador de carga próprio, sem dependências: até **1.000 usuários ao mesmo tempo** no seu PC
 - Cenários **rampa**, **pico** e **resistência**
 - Mostra o **ponto de quebra** (quantos usuários aguenta antes de passar de X% de erro ou Y ms), chamadas por segundo, mediana, p95 e p99, com gráficos
@@ -106,6 +113,8 @@ Para testar a esteira, há uma API de exemplo **com falhas de propósito** (e um
 node test/fixtures/api-com-falhas.js 3999
 # API: http://127.0.0.1:3999/api   ·   site: http://127.0.0.1:3999/site/index.html
 # rotas: GET /servicos, POST /agendamentos (com login), GET /agendamentos/meus, GET /pesado (estresse)
+# multi-tenant: login /auth/login com a@empresa1.com e b@empresa2.com (GET /pedidos, /pedidos/:id, /clientes)
+# Supabase de mentira: http://127.0.0.1:3999/sb com a chave anon "anon"
 ```
 
 ## 📦 Gerando o instalador
@@ -148,6 +157,8 @@ esteira-de-testes/
 │   │   ├── codigo.js    # tsc, ESLint, arquivos pesados, console.log
 │   │   ├── seguranca.js # segredos, .env, npm audit, RLS, padrões perigosos
 │   │   ├── api.js       # rotas + testes automáticos de segurança
+│   │   ├── descobrir.js # acha as rotas no código e no Swagger
+│   │   ├── isolamento.js# multi-tenant: API e Supabase
 │   │   ├── estresse.js  # gerador de carga e ponto de quebra
 │   │   └── site.js      # auditoria das páginas, prints e links
 │   ├── ia.js            # sugestões do Gemini (opcional)

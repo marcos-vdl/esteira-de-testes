@@ -52,6 +52,7 @@
     <div class="abas" role="tablist" aria-label="Telas">
       <button type="button" class="aba" role="tab" id="tab-novo" aria-controls="painel-novo" aria-selected="true">Novo teste</button>
       <button type="button" class="aba" role="tab" id="tab-requisicoes" aria-controls="painel-requisicoes" aria-selected="false">Requisições</button>
+      <button type="button" class="aba" role="tab" id="tab-tenant" aria-controls="painel-tenant" aria-selected="false">Multi-tenant</button>
       <button type="button" class="aba" role="tab" id="tab-estresse" aria-controls="painel-estresse" aria-selected="false">Estresse</button>
       <button type="button" class="aba" role="tab" id="tab-relatorio" aria-controls="painel-relatorio" aria-selected="false">Relatório <span class="conta escondido" id="contaGraves"></span></button>
       <button type="button" class="aba" role="tab" id="tab-historico" aria-controls="painel-historico" aria-selected="false">Histórico</button>
@@ -81,10 +82,11 @@
 
       <fieldset>
         <legend>Testes</legend>
-        <div class="grade g4">
+        <div class="grade g5">
           <label class="pilha"><span class="linha"><input type="checkbox" id="tCodigo" checked> <strong>Código e segurança</strong></span><span class="dica">Erros de tipo, lint, senhas e chaves no código, dependências vulneráveis. Precisa da pasta.</span></label>
           <label class="pilha"><span class="linha"><input type="checkbox" id="tApi" checked> <strong>Requisições de API</strong></span><span class="dica" id="dicaApi">Rotas da aba Requisições + testes automáticos de segurança.</span></label>
-          <label class="pilha"><span class="linha"><input type="checkbox" id="tEstresse" checked> <strong>Estresse e carga</strong></span><span class="dica" id="dicaEstresse">Muita gente ao mesmo tempo. Configure na aba Estresse.</span></label>
+          <label class="pilha"><span class="linha"><input type="checkbox" id="tTenant"> <strong>Multi-tenant</strong></span><span class="dica" id="dicaTenant">Uma empresa vê os dados da outra? Precisa de duas contas (aba Multi-tenant).</span></label>
+          <label class="pilha"><span class="linha"><input type="checkbox" id="tEstresse" checked> <strong>Estresse e carga</strong></span><span class="dica" id="dicaEstresse">Muita gente ao mesmo tempo. Sem configurar, escolhe a rota sozinho.</span></label>
           <label class="pilha"><span class="linha"><input type="checkbox" id="tSite" checked> <strong>Site e telas</strong></span><span class="dica">Velocidade, acessibilidade, SEO, links quebrados e prints no celular e no PC.</span></label>
         </div>
         <label class="linha" style="margin-top:8px"><input type="checkbox" id="tIa"> Explicar os erros com IA (Gemini) <span class="dica" id="dicaIa">— coloque a chave em Configurações</span></label>
@@ -112,16 +114,18 @@
         <legend>API</legend>
         <div class="grade g3">
           <div class="pilha"><label for="apiBase2">Endereço base:</label><input id="apiBase2" class="campo mono" placeholder="http://localhost:3000/api" spellcheck="false"></div>
-          <div class="pilha"><label for="token">Token de login (para as rotas "Com login"):</label><input id="token" type="password" class="campo mono" placeholder="cole aqui o token (Bearer …)" spellcheck="false" autocomplete="off"></div>
-          <div class="pilha"><label for="loginCaminho">Ou pegar o token fazendo login (POST):</label>
+          <div class="pilha"><label for="token">Token de login <span class="dica">(opcional)</span>:</label><input id="token" type="password" class="campo mono" placeholder="cole aqui o token (Bearer …)" spellcheck="false" autocomplete="off"></div>
+          <div class="pilha"><label for="loginCaminho">Ou fazer login antes (POST) <span class="dica">(opcional)</span>:</label>
             <div class="linha"><input id="loginCaminho" class="campo mono cresce" placeholder="/auth/login" spellcheck="false"><input id="loginCorpo" class="campo mono cresce" placeholder='{"email":"…","senha":"…"}' spellcheck="false" autocomplete="off"></div></div>
         </div>
-        <p class="dica" style="margin:6px 0 0">O token e a senha ficam só neste computador e não vão para o histórico.</p>
+        <div class="pilha" style="margin-top:8px"><label for="cabecalhos">Cabeçalhos extras <span class="dica">(opcional, um por linha: <span class="mono">Nome: valor</span>; ex.: <span class="mono">apikey: …</span> no Supabase, <span class="mono">X-Tenant-Id: 1</span>)</span>:</label><textarea id="cabecalhos" class="campo mono" rows="2" spellcheck="false" placeholder="apikey: sua-chave"></textarea></div>
+        <p class="dica" style="margin:6px 0 0">A API não tem login? Deixe esses campos em branco. O token, a senha e os cabeçalhos ficam só neste computador e não vão para o histórico.</p>
       </fieldset>
       <div class="linha">
         <strong>Rotas</strong><span class="dica" id="totalRotas"></span><span class="cresce"></span>
         <label class="btn btn-icone" for="arquivoImportar" style="display:inline-flex;align-items:center">Importar Postman / Swagger…</label>
         <input type="file" id="arquivoImportar" accept=".json,application/json" class="escondido">
+        <button type="button" class="btn" id="btnDescobrir">Achar rotas sozinho</button>
         <button type="button" class="btn" id="btnAddRota">Adicionar rota</button>
       </div>
       <div class="lista" style="flex:1;min-height:200px">
@@ -134,6 +138,37 @@
         <legend>Testes automáticos em cada rota</legend>
         <label class="linha"><input type="checkbox" id="automaticos" checked> Tentar o que um atacante tentaria: sem login, token falso, campos faltando, texto de 5 MB, aspas e SQL, método trocado e CORS.</label>
       </fieldset>
+    </section>
+
+    <!-- ===================== MULTI-TENANT ===================== -->
+    <section class="painel" id="painel-tenant" role="tabpanel" aria-labelledby="tab-tenant">
+      <div class="aviso-xp"><span aria-hidden="true">ℹ</span><span>Para sistemas com várias empresas (lojas, clínicas, estabelecimentos) no mesmo banco. A esteira entra com <strong>duas contas de empresas diferentes</strong> e confere se uma consegue ver os dados da outra. <strong>Só lê</strong>: não cria, não muda e não apaga nada.</span></div>
+      <fieldset>
+        <legend>Onde ficam os dados</legend>
+        <div class="grade g2">
+          <label class="pilha"><span class="linha"><input type="radio" name="tModo" value="api" checked> <strong>API do sistema</strong></span><span class="dica">Compara as listagens (GET) das duas contas e tenta abrir registros da empresa A logado como B. Usa as rotas e o login da aba Requisições (ou as achadas sozinho).</span></label>
+          <label class="pilha"><span class="linha"><input type="radio" name="tModo" value="supabase"> <strong>Supabase direto</strong></span><span class="dica">Lê cada tabela com a conta A, com a B e sem login. Acha tabela aberta e policy (RLS) que deixa uma empresa ver a outra.</span></label>
+        </div>
+        <div class="grade g2" id="camposSupabase" style="margin-top:10px">
+          <div class="pilha"><label for="sbUrl">Endereço do Supabase:</label><input id="sbUrl" class="campo mono" placeholder="https://xxxx.supabase.co" spellcheck="false"></div>
+          <div class="pilha"><label for="sbAnon">Chave anon (pública):</label><input id="sbAnon" type="password" class="campo mono" placeholder="eyJhbGciOi…" spellcheck="false" autocomplete="off"><span class="dica">Supabase → Project Settings → API. É a mesma que vai dentro do app.</span></div>
+        </div>
+      </fieldset>
+      <div class="grade g2">
+        <fieldset>
+          <legend>Conta A (empresa 1)</legend>
+          <div class="pilha"><label for="aEmail">E-mail:</label><input id="aEmail" class="campo" autocomplete="off" spellcheck="false"></div>
+          <div class="pilha" style="margin-top:6px"><label for="aSenha">Senha:</label><input id="aSenha" type="password" class="campo" autocomplete="off"></div>
+          <div class="pilha" style="margin-top:6px"><label for="aToken">ou token pronto:</label><input id="aToken" type="password" class="campo mono" autocomplete="off" spellcheck="false"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Conta B (empresa 2)</legend>
+          <div class="pilha"><label for="bEmail">E-mail:</label><input id="bEmail" class="campo" autocomplete="off" spellcheck="false"></div>
+          <div class="pilha" style="margin-top:6px"><label for="bSenha">Senha:</label><input id="bSenha" type="password" class="campo" autocomplete="off"></div>
+          <div class="pilha" style="margin-top:6px"><label for="bToken">ou token pronto:</label><input id="bToken" type="password" class="campo mono" autocomplete="off" spellcheck="false"></div>
+        </fieldset>
+      </div>
+      <p class="dica" style="margin:0">Dica: crie duas contas só para teste, cada uma dona de uma empresa diferente, com alguns registros em cada. Na API própria, o login usa o endereço da aba Requisições e manda <span class="mono">email</span> e <span class="mono">senha</span>/<span class="mono">password</span>. Senhas e tokens ficam só neste computador.</p>
     </section>
 
     <!-- ===================== ESTRESSE ===================== -->
@@ -151,8 +186,8 @@
           <legend>Configuração</legend>
           <div class="grade g2">
             <div class="pilha"><label for="eMetodo">Rota ou página:</label>
-              <div class="linha"><select id="eMetodo" class="campo"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select><input id="eCaminho" class="campo mono cresce" placeholder="/servicos" spellcheck="false"></div>
-              <span class="dica">Relativo à API (ou ao site, se não houver API). Também aceita endereço completo.</span></div>
+              <div class="linha"><select id="eMetodo" class="campo"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select><input id="eCaminho" class="campo mono cresce" placeholder="automático" spellcheck="false"></div>
+              <span class="dica">Vazio = automático: a rota GET mais simples da API (ou a página inicial do site). Relativo à API; também aceita endereço completo.</span></div>
             <div class="pilha"><label for="eUsuarios">Usuários ao mesmo tempo:</label><input id="eUsuarios" type="number" min="1" max="1000" value="50" class="campo"><span class="dica">até 1.000 no seu PC</span></div>
             <div class="pilha"><label for="eDuracao">Duração (segundos):</label><input id="eDuracao" type="number" min="5" max="600" value="60" class="campo"></div>
             <div class="pilha"><label for="eRampa">Tempo para chegar no máximo (s):</label><input id="eRampa" type="number" min="0" max="600" value="15" class="campo"></div>
@@ -194,7 +229,7 @@
           <div class="linha" role="group" aria-label="Filtrar">
             <span>Mostrar:</span>
             <select id="filtroNivel" class="campo"><option value="">Todos os níveis</option><option value="grave">Graves</option><option value="medio">Médios</option><option value="leve">Leves</option></select>
-            <select id="filtroArea" class="campo"><option value="">Todas as áreas</option><option value="codigo">Código</option><option value="seguranca">Segurança</option><option value="api">API</option><option value="estresse">Estresse</option><option value="site">Site e telas</option></select>
+            <select id="filtroArea" class="campo"><option value="">Todas as áreas</option><option value="codigo">Código</option><option value="seguranca">Segurança</option><option value="api">API</option><option value="tenant">Multi-tenant</option><option value="estresse">Estresse</option><option value="site">Site e telas</option></select>
             <label class="linha"><input type="checkbox" id="filtroResolvidos"> mostrar resolvidos e ignorados</label>
             <span class="cresce"></span><span class="dica" id="filtroTotal"></span>
           </div>

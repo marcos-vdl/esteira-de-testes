@@ -64,6 +64,7 @@ legend { color: #0046d5; padding: 0 3px; }
 .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .pilha { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .linha.fim { justify-content: flex-end; }
@@ -74,6 +75,7 @@ legend { color: #0046d5; padding: 0 3px; }
 .ok-xp { background: #e9f7e4; border-color: #8bbf7a; }
 .etiqueta { display: inline-block; padding: 1px 6px; border: 1px solid #b9c9e8; background: #eef3fd; border-radius: 2px; font-size: 11px; }
 .escondido { display: none !important; }
+@media (max-width: 1000px) { .g5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .g3, .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- Esteira (etapas) ---------- */

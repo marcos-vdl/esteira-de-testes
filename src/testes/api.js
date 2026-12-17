@@ -7,9 +7,15 @@ const ORIGEM_FALSA = 'https://site-malicioso.exemplo';
 const ERRO_DE_BANCO = /(SQLSTATE|syntax error at or near|You have an error in your SQL syntax|ORA-\d{5}|SQLITE_ERROR|unterminated quoted string|PG::|psycopg2|SequelizeDatabaseError|QueryFailedError|PrismaClientKnownRequestError|ER_PARSE_ERROR)/i;
 const RASTRO = /(\n\s+at\s+[\w.<>$]+\s+\(.*:\d+:\d+\)|node_modules[\\/]|Traceback \(most recent call last\)|\.php on line \d+)/;
 
+// Parâmetros da rota (":id", "{id}") viram um valor de exemplo para poder chamar.
+function concreto(caminho, valor = '1') {
+  return String(caminho || '').replace(/:(\w+)/g, () => encodeURIComponent(valor)).replace(/\{(\w+)\}/g, () => encodeURIComponent(valor));
+}
+
 function juntarUrl(base, caminho) {
-  if (/^https?:\/\//i.test(caminho)) return caminho;
-  return String(base || '').replace(/\/+$/, '') + '/' + String(caminho || '').replace(/^\/+/, '');
+  const c = concreto(caminho);
+  if (/^https?:\/\//i.test(c)) return c;
+  return String(base || '').replace(/\/+$/, '') + '/' + c.replace(/^\/+/, '');
 }
 
 // Uma chamada HTTP medida. Nunca rejeita.
@@ -91,7 +97,10 @@ async function testarApi(cfg, { log = () => {}, parar = () => false } = {}) {
       continue;
     }
     let situacao = 'ok';
-    if (esperado && r.status !== esperado) {
+    if (!esperado && faixa(r.status) === 5) {
+      situacao = 'erro';
+      problemas.push(problema({ nivel: 'medio', area: 'api', regra: 'status', titulo: `${descr(rota)} respondeu ${r.status} (erro no servidor)`, onde: descr(rota), detalhe: `Resposta: ${resumo(r.texto)}`, sugestao: 'Veja o log do servidor nessa hora. Se a rota precisa de um id ou de um corpo, configure na aba Requisições.' }));
+    } else if (esperado && r.status !== esperado) {
       situacao = 'erro';
       // Esperava recusar (401/403/404) e deixou passar: brecha de segurança.
       const vazou = [401, 403, 404].includes(esperado) && faixa(r.status) === 2;
@@ -183,13 +192,12 @@ async function sondar(rota, cfg, registrar) {
   if (vazouBanco) problemas.push(problema({ nivel: 'grave', area: 'api', regra: 'sql-injection', titulo: `${descr(rota)}: possível SQL injection`, onde: descr(rota), detalhe: 'Mandei aspas e um pedaço de SQL e a resposta trouxe um erro do banco de dados. Sinal de que o texto vai direto para dentro do SQL.', sugestao: 'Use consultas com parâmetros ($1, ?) ou o ORM. Nunca junte texto do usuário no SQL.' }));
   else if (quebrou) problemas.push(problema({ nivel: 'medio', area: 'api', regra: 'caracteres', titulo: `${descr(rota)} quebra (500) com aspas e caracteres especiais`, onde: descr(rota), detalhe: 'Um nome como O\'Brien já derrubaria essa rota.', sugestao: 'Trate e valide a entrada; responda 400 quando o valor for inválido.' }));
 
-  // Método errado: um GET vira DELETE, um POST vira PUT…
-  const outro = { GET: 'DELETE', POST: 'PUT', PUT: 'DELETE', DELETE: 'PUT', PATCH: 'DELETE' }[rota.metodo] || 'PUT';
-  const m = await chamar({ metodo: outro, url, cabecalhos: cabecalhosDa({ ...rota, metodo: outro }, cfg, { comToken: false }) });
+  // Método trocado, sem login: um PATCH vazio onde a rota não espera. Vazio para não mudar nada de verdade.
+  const outro = rota.metodo === 'PATCH' ? 'PUT' : 'PATCH';
+  const m = await chamar({ metodo: outro, url, cabecalhos: cabecalhosDa({ ...rota, metodo: outro }, cfg, { comToken: false }), corpo: {} });
   const aceitouMetodo = m.ok && faixa(m.status) === 2;
-  registrar({ ...rota, metodo: outro }, 'método trocado, sem token', m, aceitouMetodo ? 'erro' : 'ok', aceitouMetodo ? '405' : null);
-  if (aceitouMetodo) problemas.push(problema({ nivel: outro === 'DELETE' ? 'grave' : 'medio', area: 'api', regra: 'metodo', titulo: `${outro} ${rota.caminho} responde ${m.status} sem login`, onde: `${outro} ${rota.caminho}`, detalhe: `Troquei ${rota.metodo} por ${outro}, sem token, e a API aceitou.`, sugestao: 'Registre só os métodos que a rota usa e exija login nos que mudam dados.' }));
-
+  registrar({ ...rota, metodo: outro }, 'método trocado, sem login', m, aceitouMetodo ? 'erro' : 'ok', aceitouMetodo ? '401/405' : null);
+  if (aceitouMetodo) problemas.push(problema({ nivel: 'grave', area: 'api', regra: 'metodo', titulo: `${outro} ${rota.caminho} aceita alteração sem login`, onde: `${outro} ${rota.caminho}`, detalhe: `Troquei ${rota.metodo} por ${outro} (com o corpo vazio), sem token, e a API respondeu ${m.status}. Qualquer pessoa pode tentar alterar dados por aqui.`, sugestao: 'Registre só os métodos que a rota usa e exija login nos que mudam dados.' }));
   return problemas;
 }
 
@@ -249,4 +257,4 @@ function importarRotas(dados) {
   throw new Error('Formato não reconhecido. Envie uma coleção do Postman (v2) ou um OpenAPI/Swagger em JSON.');
 }
 
-module.exports = { testarApi, importarRotas, chamar, juntarUrl };
+module.exports = { testarApi, importarRotas, chamar, juntarUrl, concreto, cabecalhosDa };

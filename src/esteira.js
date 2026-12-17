@@ -5,9 +5,11 @@ const path = require('path');
 const fs = require('fs');
 const { testarCodigo, detectar } = require('./testes/codigo');
 const { testarSeguranca } = require('./testes/seguranca');
-const { testarApi, juntarUrl } = require('./testes/api');
+const { testarApi, juntarUrl, chamar } = require('./testes/api');
 const { testarEstresse } = require('./testes/estresse');
 const { testarSite } = require('./testes/site');
+const { testarIsolamento } = require('./testes/isolamento');
+const { descobrirRotas, escolherRotaDeEstresse } = require('./testes/descobrir');
 const { sugerir } = require('./ia');
 
 const ETAPAS = [
@@ -15,15 +17,16 @@ const ETAPAS = [
   { id: 'codigo', nome: 'Código' },
   { id: 'seguranca', nome: 'Segurança' },
   { id: 'api', nome: 'API' },
+  { id: 'tenant', nome: 'Multi-tenant' },
   { id: 'estresse', nome: 'Estresse' },
   { id: 'site', nome: 'Site e telas' },
   { id: 'relatorio', nome: 'Relatório' }
 ];
 const ORDEM_NIVEL = { grave: 0, medio: 1, leve: 2 };
 // Dentro do mesmo nível: o que é do seu código vem antes das dependências.
-const ORDEM_AREA = { seguranca: 0, api: 1, estresse: 2, site: 3, codigo: 4 };
+const ORDEM_AREA = { tenant: 0, seguranca: 1, api: 2, estresse: 3, site: 4, codigo: 5 };
 const ordenar = (a, b) => ORDEM_NIVEL[a.nivel] - ORDEM_NIVEL[b.nivel] || (a.regra === 'npm-audit') - (b.regra === 'npm-audit') || ORDEM_AREA[a.area] - ORDEM_AREA[b.area];
-const PESOS = { codigo: [25, 6, 2], seguranca: [30, 10, 3], api: [20, 8, 2], estresse: [30, 12, 5], site: [15, 6, 2] };
+const PESOS = { codigo: [25, 6, 2], seguranca: [30, 10, 3], api: [20, 8, 2], tenant: [35, 12, 3], estresse: [30, 12, 5], site: [15, 6, 2] };
 
 function novoId() {
   const d = new Date();
@@ -50,6 +53,10 @@ function notaDaArea(area, problemas) {
 // Configuração sem segredos, para guardar no histórico.
 function semSegredos(cfg) {
   const c = JSON.parse(JSON.stringify(cfg || {}));
+  if (c.tenant) {
+    for (const k of ['contaA', 'contaB']) if (c.tenant[k]) c.tenant[k] = { email: c.tenant[k].email || '', token: c.tenant[k].token ? '••••' : '', senha: c.tenant[k].senha ? '••••' : '', corpo: c.tenant[k].corpo ? '••••' : '' };
+    if (c.tenant.supabaseAnon) c.tenant.supabaseAnon = '••••';
+  }
   if (c.api) {
     if (c.api.token) c.api.token = '••••';
     if (c.api.login && c.api.login.corpo) c.api.login.corpo = '••••';
@@ -108,7 +115,7 @@ class Execucao extends EventEmitter {
     const parar = () => this.parado;
     const pasta = cfg.pasta ? path.resolve(String(cfg.pasta)) : '';
     let info = null;
-    const resultado = { estresse: null, site: null, chamadas: [], pulados: {} };
+    const resultado = { estresse: null, site: null, chamadas: [], pulados: {}, rotasDescobertas: null };
     const rodou = [];
 
     const executar = async (id, quer, falta, fn) => {
@@ -157,20 +164,68 @@ class Execucao extends EventEmitter {
       return r;
     });
     const api = cfg.api || {};
-    await executar('api', t.api, !cfg.apiBase ? 'sem endereço da API' : !(api.rotas || []).length && 'nenhuma rota configurada', async (log) => {
-      const r = await testarApi({ ...api, base: cfg.apiBase }, { log, parar });
+    // Rotas: as configuradas ou, se não houver, as que a esteira acha sozinha (código ou Swagger).
+    let rotasCache = null;
+    const obterRotas = async (log) => {
+      if (rotasCache) return rotasCache;
+      const configuradas = (api.rotas || []).filter(r => r && r.caminho);
+      if (configuradas.length) { rotasCache = configuradas; return rotasCache; }
+      log('Nenhuma rota configurada: procurando sozinho no código e no Swagger…');
+      const d = await descobrirRotas({ pasta: pastaOk ? pasta : '', base: cfg.apiBase }, log);
+      rotasCache = d.rotas;
+      resultado.rotasDescobertas = d.rotas.length ? { fonte: d.fonte, total: d.rotas.length } : null;
+      // Rotas achadas sozinho: quem responde 401/403 sem token precisa de login.
+      if (cfg.apiBase && (api.token || (api.login && api.login.caminho))) {
+        for (const r of rotasCache.filter(x => x.metodo === 'GET').slice(0, 40)) {
+          const sem = await chamar({ url: juntarUrl(cfg.apiBase, r.caminho), cabecalhos: { ...(api.cabecalhos || {}) }, tempoMs: 8000 });
+          if (sem.ok && (sem.status === 401 || sem.status === 403)) r.comToken = true;
+        }
+        const n = rotasCache.filter(x => x.comToken).length;
+        if (n) log(`${n} rota(s) pedem login: vou usar o token nelas`, 'ok');
+      }
+      return rotasCache;
+    };
+    await executar('api', t.api, !cfg.apiBase && 'sem endereço da API', async (log) => {
+      let rotas = await obterRotas(log);
+      if (!rotas.length) return { pulou: 'nenhuma rota configurada e não achei nenhuma sozinho' };
+      if (resultado.rotasDescobertas) {
+        // Rotas achadas sozinho: só as GET, porque as outras podem criar ou apagar dados de verdade.
+        const so = rotas.filter(x => x.metodo === 'GET');
+        if (so.length < rotas.length) log(`Das ${rotas.length} rotas achadas, testo só as ${so.length} GET (as outras podem mudar dados; configure na aba Requisições se quiser)`, 'aviso');
+        rotas = so;
+        if (!rotas.length) return { pulou: 'só achei rotas que mudam dados (POST/PUT/DELETE): configure-as na aba Requisições' };
+      }
+      const r = await testarApi({ ...api, rotas, base: cfg.apiBase }, { log, parar });
       this.adicionar(r.problemas);
       resultado.chamadas = r.chamadas || [];
       return r;
     });
+    const ten = cfg.tenant || {};
+    await executar('tenant', t.tenant, ten.modo !== 'supabase' && !cfg.apiBase && 'sem endereço da API', async (log) => {
+      const rotas = ten.modo === 'supabase' ? [] : await obterRotas(log);
+      const r = await testarIsolamento({ ...api, rotas, base: cfg.apiBase, tenant: ten }, { log, parar, pasta: pastaOk ? pasta : '' });
+      this.adicionar(r.problemas || []);
+      return r;
+    });
     const est = cfg.estresse || {};
-    const urlEstresse = est.url || (est.caminho && (cfg.apiBase ? juntarUrl(cfg.apiBase, est.caminho) : cfg.siteUrl ? juntarUrl(cfg.siteUrl, est.caminho) : '')) || '';
-    await executar('estresse', t.estresse, !urlEstresse && 'sem rota ou página para o estresse', async (log) => {
-      const cab = {};
+    let urlEstresse = est.url || (est.caminho && (cfg.apiBase ? juntarUrl(cfg.apiBase, est.caminho) : cfg.siteUrl ? juntarUrl(cfg.siteUrl, est.caminho) : '')) || '';
+    let estresseAuto = false;
+    await executar('estresse', t.estresse, !urlEstresse && !cfg.apiBase && !cfg.siteUrl && 'sem API nem site para o estresse', async (log) => {
+      let metodo = est.metodo || 'GET';
+      if (!urlEstresse) {
+        // Automático: a rota GET mais simples da API; sem API, a página inicial do site.
+        const rota = cfg.apiBase ? escolherRotaDeEstresse(await obterRotas(log)) : null;
+        urlEstresse = rota ? juntarUrl(cfg.apiBase, rota.caminho) : cfg.siteUrl || '';
+        metodo = 'GET';
+        estresseAuto = true;
+        if (!urlEstresse) return { pulou: 'não achei uma rota GET simples para o estresse (escolha uma na aba Estresse)' };
+        log(`Estresse automático em GET ${urlEstresse}`, 'ok');
+      }
+      const cab = { ...(api.cabecalhos || {}) };
       if (est.comToken && api.token) cab.Authorization = /^(Bearer|Basic|Token)\s/i.test(api.token) ? api.token : `Bearer ${api.token}`;
-      const r = await testarEstresse({ ...est, url: urlEstresse, cabecalhos: cab }, { log, parar, aoSegundo: (s) => this.emitir({ tipo: 'estresse', segundo: s }) });
+      const r = await testarEstresse({ ...est, metodo, corpo: estresseAuto ? undefined : est.corpo, url: urlEstresse, cabecalhos: cab }, { log, parar, aoSegundo: (s) => this.emitir({ tipo: 'estresse', segundo: s }) });
       this.adicionar(r.problemas);
-      resultado.estresse = r.resultado || null;
+      resultado.estresse = r.resultado ? { ...r.resultado, automatico: estresseAuto } : null;
       return r;
     });
     await executar('site', t.site, !cfg.siteUrl && 'sem endereço do site', async (log) => {
@@ -207,6 +262,7 @@ class Execucao extends EventEmitter {
     const testesRodados = [...new Set(rodou)];
     if (testesRodados.includes('codigo')) { areas.codigo = notaDaArea('codigo', problemas); areas.seguranca = notaDaArea('seguranca', problemas); }
     if (testesRodados.includes('api')) areas.api = notaDaArea('api', problemas);
+    if (testesRodados.includes('tenant')) areas.tenant = notaDaArea('tenant', problemas);
     if (testesRodados.includes('estresse') && resultado.estresse) {
       const q = resultado.estresse.quebra;
       areas.estresse = q ? Math.max(10, Math.min(95, Math.round((q.usuarios / resultado.estresse.usuarios) * 100))) : notaDaArea('estresse', problemas);
@@ -235,6 +291,7 @@ class Execucao extends EventEmitter {
       estresse: resultado.estresse,
       site: resultado.site,
       pulados: resultado.pulados,
+      rotasDescobertas: resultado.rotasDescobertas || null,
       comIa: problemas.some(p => p.sugestaoIa)
     };
     rel.comparacao = this.historico.comparar(rel);
