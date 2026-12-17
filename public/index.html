@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Esteira de Testes</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="xp.css">
+</head>
+<body>
+<div class="janela">
+  <div class="barra-titulo">
+    <span class="titulo"><img src="icon.png" alt="" width="16" height="16">Esteira de Testes</span>
+    <span class="controles" id="controlesJanela">
+      <button type="button" class="btn-janela" id="btnMin" aria-label="Minimizar">_</button>
+      <button type="button" class="btn-janela" id="btnMax" aria-label="Maximizar">□</button>
+      <button type="button" class="btn-janela fechar" id="btnFechar" aria-label="Fechar">×</button>
+    </span>
+  </div>
+  <div class="corpo">
+    <nav class="menu" aria-label="Menu">
+      <div>
+        <button type="button" class="menu-btn" aria-haspopup="true" aria-expanded="false" data-menu="menuArquivo"><u>A</u>rquivo</button>
+        <div class="menu-lista" id="menuArquivo" role="menu">
+          <button type="button" role="menuitem" data-acao="novo">Novo teste</button>
+          <button type="button" role="menuitem" data-acao="rodar">Rodar esteira</button>
+          <hr>
+          <button type="button" role="menuitem" data-acao="pdf">Salvar relatório em PDF…</button>
+          <button type="button" role="menuitem" data-acao="html">Salvar relatório em HTML…</button>
+          <hr>
+          <button type="button" role="menuitem" data-acao="sair">Sair</button>
+        </div>
+      </div>
+      <div>
+        <button type="button" class="menu-btn" aria-haspopup="true" aria-expanded="false" data-menu="menuTestes"><u>T</u>estes</button>
+        <div class="menu-lista" id="menuTestes" role="menu">
+          <button type="button" role="menuitem" data-acao="aba-requisicoes">Configurar rotas da API</button>
+          <button type="button" role="menuitem" data-acao="aba-estresse">Configurar estresse</button>
+          <button type="button" role="menuitem" data-acao="aba-historico">Histórico</button>
+        </div>
+      </div>
+      <div>
+        <button type="button" class="menu-btn" aria-haspopup="true" aria-expanded="false" data-menu="menuAjuda">A<u>j</u>uda</button>
+        <div class="menu-lista" id="menuAjuda" role="menu">
+          <button type="button" role="menuitem" data-acao="atualizar">Procurar atualização</button>
+          <button type="button" role="menuitem" data-acao="sobre">Sobre</button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="abas" role="tablist" aria-label="Telas">
+      <button type="button" class="aba" role="tab" id="tab-novo" aria-controls="painel-novo" aria-selected="true">Novo teste</button>
+      <button type="button" class="aba" role="tab" id="tab-requisicoes" aria-controls="painel-requisicoes" aria-selected="false">Requisições</button>
+      <button type="button" class="aba" role="tab" id="tab-estresse" aria-controls="painel-estresse" aria-selected="false">Estresse</button>
+      <button type="button" class="aba" role="tab" id="tab-relatorio" aria-controls="painel-relatorio" aria-selected="false">Relatório <span class="conta escondido" id="contaGraves"></span></button>
+      <button type="button" class="aba" role="tab" id="tab-historico" aria-controls="painel-historico" aria-selected="false">Histórico</button>
+      <button type="button" class="aba" role="tab" id="tab-config" aria-controls="painel-config" aria-selected="false">Configurações</button>
+    </div>
+
+    <!-- ===================== NOVO TESTE ===================== -->
+    <section class="painel ativo" id="painel-novo" role="tabpanel" aria-labelledby="tab-novo">
+      <fieldset>
+        <legend>Sistema</legend>
+        <div class="grade g3">
+          <div class="pilha">
+            <label for="pasta">Pasta do projeto:</label>
+            <div class="linha"><input id="pasta" class="campo cresce" placeholder="D:\projetos\meu-sistema" spellcheck="false"><button type="button" class="btn pequeno" id="btnPasta" title="Escolher pasta" aria-label="Escolher pasta">...</button></div>
+          </div>
+          <div class="pilha">
+            <label for="siteUrl">Endereço do site:</label>
+            <input id="siteUrl" class="campo" placeholder="http://localhost:5173" spellcheck="false">
+          </div>
+          <div class="pilha">
+            <label for="apiBase">Endereço da API:</label>
+            <input id="apiBase" class="campo" placeholder="http://localhost:3000/api" spellcheck="false">
+          </div>
+        </div>
+        <div class="linha" style="margin-top:8px" id="detectado"><span class="dica">Deixe em branco o que não quiser testar.</span></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Testes</legend>
+        <div class="grade g4">
+          <label class="pilha"><span class="linha"><input type="checkbox" id="tCodigo" checked> <strong>Código e segurança</strong></span><span class="dica">Erros de tipo, lint, senhas e chaves no código, dependências vulneráveis. Precisa da pasta.</span></label>
+          <label class="pilha"><span class="linha"><input type="checkbox" id="tApi" checked> <strong>Requisições de API</strong></span><span class="dica" id="dicaApi">Rotas da aba Requisições + testes automáticos de segurança.</span></label>
+          <label class="pilha"><span class="linha"><input type="checkbox" id="tEstresse" checked> <strong>Estresse e carga</strong></span><span class="dica" id="dicaEstresse">Muita gente ao mesmo tempo. Configure na aba Estresse.</span></label>
+          <label class="pilha"><span class="linha"><input type="checkbox" id="tSite" checked> <strong>Site e telas</strong></span><span class="dica">Velocidade, acessibilidade, SEO, links quebrados e prints no celular e no PC.</span></label>
+        </div>
+        <label class="linha" style="margin-top:8px"><input type="checkbox" id="tIa"> Explicar os erros com IA (Gemini) <span class="dica" id="dicaIa">— coloque a chave em Configurações</span></label>
+      </fieldset>
+
+      <div class="esteira" id="esteira" aria-label="Etapas da esteira"></div>
+      <div class="linha">
+        <div class="progresso cresce" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Andamento"><div id="barra"></div></div>
+        <span id="textoProgresso" style="min-width:150px">Pronto para rodar</span>
+        <button type="button" class="btn principal" id="btnRodar">Rodar esteira</button>
+        <button type="button" class="btn" id="btnParar" disabled>Parar</button>
+      </div>
+      <div class="linha" id="contagemAoVivo"><span>Problemas encontrados: <strong class="nivel grave" id="cGrave">0 graves</strong>, <strong class="nivel medio" id="cMedio">0 médios</strong>, <span id="cLeve">0 leves</span></span><span class="cresce"></span><button type="button" class="btn pequeno escondido" id="btnVerRelatorio">Ver relatório</button></div>
+      <div class="grade g2" style="flex:1;min-height:200px">
+        <div class="pilha" style="min-height:0"><span>Andamento:</span><div class="log" id="log" style="flex:1;min-height:150px" aria-live="polite"></div></div>
+        <div class="pilha" style="min-height:0"><span>Problemas:</span>
+          <div class="lista" style="flex:1;min-height:150px"><table class="tabela"><thead><tr><th scope="col" style="width:12%">Nível</th><th scope="col" style="width:16%">Área</th><th scope="col">Problema</th></tr></thead><tbody id="listaAoVivo"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== REQUISIÇÕES ===================== -->
+    <section class="painel" id="painel-requisicoes" role="tabpanel" aria-labelledby="tab-requisicoes">
+      <fieldset>
+        <legend>API</legend>
+        <div class="grade g3">
+          <div class="pilha"><label for="apiBase2">Endereço base:</label><input id="apiBase2" class="campo mono" placeholder="http://localhost:3000/api" spellcheck="false"></div>
+          <div class="pilha"><label for="token">Token de login (para as rotas "Com login"):</label><input id="token" type="password" class="campo mono" placeholder="cole aqui o token (Bearer …)" spellcheck="false" autocomplete="off"></div>
+          <div class="pilha"><label for="loginCaminho">Ou pegar o token fazendo login (POST):</label>
+            <div class="linha"><input id="loginCaminho" class="campo mono cresce" placeholder="/auth/login" spellcheck="false"><input id="loginCorpo" class="campo mono cresce" placeholder='{"email":"…","senha":"…"}' spellcheck="false" autocomplete="off"></div></div>
+        </div>
+        <p class="dica" style="margin:6px 0 0">O token e a senha ficam só neste computador e não vão para o histórico.</p>
+      </fieldset>
+      <div class="linha">
+        <strong>Rotas</strong><span class="dica" id="totalRotas"></span><span class="cresce"></span>
+        <label class="btn btn-icone" for="arquivoImportar" style="display:inline-flex;align-items:center">Importar Postman / Swagger…</label>
+        <input type="file" id="arquivoImportar" accept=".json,application/json" class="escondido">
+        <button type="button" class="btn" id="btnAddRota">Adicionar rota</button>
+      </div>
+      <div class="lista" style="flex:1;min-height:200px">
+        <table class="tabela" id="tabelaRotas">
+          <thead><tr><th scope="col" style="width:10%">Método</th><th scope="col" style="width:26%">Rota</th><th scope="col" style="width:8%">Espera</th><th scope="col" style="width:10%">Tempo máx. (ms)</th><th scope="col" style="width:9%">Com login</th><th scope="col" style="width:20%">Corpo (JSON)</th><th scope="col" style="width:13%">O que confere</th><th scope="col" style="width:4%"><span class="escondido">Apagar</span></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <fieldset>
+        <legend>Testes automáticos em cada rota</legend>
+        <label class="linha"><input type="checkbox" id="automaticos" checked> Tentar o que um atacante tentaria: sem login, token falso, campos faltando, texto de 5 MB, aspas e SQL, método trocado e CORS.</label>
+      </fieldset>
+    </section>
+
+    <!-- ===================== ESTRESSE ===================== -->
+    <section class="painel" id="painel-estresse" role="tabpanel" aria-labelledby="tab-estresse">
+      <fieldset>
+        <legend>Cenário</legend>
+        <div class="grade g3">
+          <label class="pilha"><span class="linha"><input type="radio" name="cenario" value="rampa" checked> <strong>Rampa</strong></span><span class="dica">Sobe aos poucos até o máximo. Bom para achar o ponto de quebra.</span></label>
+          <label class="pilha"><span class="linha"><input type="radio" name="cenario" value="pico"> <strong>Pico</strong></span><span class="dica">Todo mundo de uma vez, como numa promoção ou no início do mês.</span></label>
+          <label class="pilha"><span class="linha"><input type="radio" name="cenario" value="resistencia"> <strong>Resistência</strong></span><span class="dica">Metade da carga por muito tempo. Mostra vazamento de memória.</span></label>
+        </div>
+      </fieldset>
+      <div class="grade g2">
+        <fieldset>
+          <legend>Configuração</legend>
+          <div class="grade g2">
+            <div class="pilha"><label for="eMetodo">Rota ou página:</label>
+              <div class="linha"><select id="eMetodo" class="campo"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select><input id="eCaminho" class="campo mono cresce" placeholder="/servicos" spellcheck="false"></div>
+              <span class="dica">Relativo à API (ou ao site, se não houver API). Também aceita endereço completo.</span></div>
+            <div class="pilha"><label for="eUsuarios">Usuários ao mesmo tempo:</label><input id="eUsuarios" type="number" min="1" max="1000" value="50" class="campo"><span class="dica">até 1.000 no seu PC</span></div>
+            <div class="pilha"><label for="eDuracao">Duração (segundos):</label><input id="eDuracao" type="number" min="5" max="600" value="60" class="campo"></div>
+            <div class="pilha"><label for="eRampa">Tempo para chegar no máximo (s):</label><input id="eRampa" type="number" min="0" max="600" value="15" class="campo"></div>
+            <div class="pilha" style="grid-column:1/-1"><label for="eCorpo">Corpo (JSON, para POST/PUT):</label><input id="eCorpo" class="campo mono" placeholder='{"servicoId":1}' spellcheck="false"></div>
+          </div>
+          <p style="margin:10px 0 4px"><strong>Marcar o ponto de quebra quando:</strong></p>
+          <label class="linha"><input type="checkbox" id="eLimErro" checked> mais de <input id="eErroPct" type="number" min="1" max="100" value="5" class="campo" style="width:52px">% das chamadas derem erro</label>
+          <label class="linha" style="margin-top:4px"><input type="checkbox" id="eLimTempo" checked> a resposta passar de <input id="eTempoMs" type="number" min="100" max="60000" step="100" value="3000" class="campo" style="width:72px"> ms</label>
+          <label class="linha" style="margin-top:4px"><input type="checkbox" id="ePararNoLimite" checked> parar o teste no ponto de quebra</label>
+          <label class="linha" style="margin-top:4px"><input type="checkbox" id="eComToken"> mandar o token de login (aba Requisições)</label>
+        </fieldset>
+        <fieldset>
+          <legend>Como a carga vai subir</legend>
+          <div class="grafico" id="graficoCarga" aria-label="Usuários ao longo do teste"></div>
+          <div class="aviso-xp" style="margin-top:8px"><span aria-hidden="true">⚠</span><span>Teste só sistemas seus. Em servidor pago (Supabase, Vercel, Netlify…), muita carga pode gastar a cota do mês. Prefira rodar contra o <strong>localhost</strong>.</span></div>
+        </fieldset>
+      </div>
+    </section>
+
+    <!-- ===================== RELATÓRIO ===================== -->
+    <section class="painel" id="painel-relatorio" role="tabpanel" aria-labelledby="tab-relatorio">
+      <div class="vazio" id="relVazio">Nenhum relatório aberto. Rode a esteira ou abra um pelo Histórico.</div>
+      <div id="relConteudo" class="escondido" style="display:flex;flex-direction:column;gap:10px;min-height:0;flex:1">
+        <div class="linha">
+          <div class="cresce"><div style="font-size:15px;font-weight:700" id="relTitulo"></div><div class="dica" id="relSub"></div></div>
+          <button type="button" class="btn" id="btnRodarDeNovo">Rodar de novo</button>
+          <button type="button" class="btn" id="btnPdf">Salvar PDF…</button>
+          <button type="button" class="btn" id="btnHtml">Salvar HTML…</button>
+        </div>
+        <div class="notas" id="relNotas"></div>
+        <div class="aviso-xp escondido" id="relComparacao"></div>
+        <div class="sub-abas" role="tablist" aria-label="Partes do relatório">
+          <button type="button" class="sub-aba" role="tab" aria-selected="true" data-sub="problemas">Problemas</button>
+          <button type="button" class="sub-aba" role="tab" aria-selected="false" data-sub="estresse">Estresse</button>
+          <button type="button" class="sub-aba" role="tab" aria-selected="false" data-sub="site">Site e telas</button>
+          <button type="button" class="sub-aba" role="tab" aria-selected="false" data-sub="chamadas">Chamadas da API</button>
+        </div>
+        <div data-subpainel="problemas" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
+          <div class="linha" role="group" aria-label="Filtrar">
+            <span>Mostrar:</span>
+            <select id="filtroNivel" class="campo"><option value="">Todos os níveis</option><option value="grave">Graves</option><option value="medio">Médios</option><option value="leve">Leves</option></select>
+            <select id="filtroArea" class="campo"><option value="">Todas as áreas</option><option value="codigo">Código</option><option value="seguranca">Segurança</option><option value="api">API</option><option value="estresse">Estresse</option><option value="site">Site e telas</option></select>
+            <label class="linha"><input type="checkbox" id="filtroResolvidos"> mostrar resolvidos e ignorados</label>
+            <span class="cresce"></span><span class="dica" id="filtroTotal"></span>
+          </div>
+          <div class="lista" style="flex:1;min-height:140px;max-height:40%"><table class="tabela"><thead><tr><th scope="col" style="width:8%">Nível</th><th scope="col" style="width:11%">Área</th><th scope="col" style="width:55%">Problema</th><th scope="col">Onde</th></tr></thead><tbody id="listaProblemas"></tbody></table></div>
+          <div class="detalhe" id="detalhe"><div class="vazio">Clique num problema para ver o detalhe.</div></div>
+        </div>
+        <div data-subpainel="estresse" class="escondido" style="flex-direction:column;gap:8px"></div>
+        <div data-subpainel="site" class="escondido" style="flex-direction:column;gap:8px"></div>
+        <div data-subpainel="chamadas" class="escondido" style="flex-direction:column;gap:8px"></div>
+      </div>
+    </section>
+
+    <!-- ===================== HISTÓRICO ===================== -->
+    <section class="painel" id="painel-historico" role="tabpanel" aria-labelledby="tab-historico">
+      <div class="linha"><strong>Rodadas anteriores</strong><span class="cresce"></span><button type="button" class="btn" id="btnAtualizarHistorico">Atualizar</button></div>
+      <div class="grade g2" id="historicoTopo"></div>
+      <div class="lista" style="flex:1;min-height:200px"><table class="tabela"><thead><tr><th scope="col" style="width:15%">Quando</th><th scope="col" style="width:22%">Projeto</th><th scope="col" style="width:20%">Testes</th><th scope="col" class="num" style="width:8%">Graves</th><th scope="col" class="num" style="width:8%">Médios</th><th scope="col" class="num" style="width:8%">Leves</th><th scope="col" class="num" style="width:7%">Nota</th><th scope="col" style="width:12%"><span class="escondido">Ações</span></th></tr></thead><tbody id="listaHistorico"></tbody></table></div>
+    </section>
+
+    <!-- ===================== CONFIGURAÇÕES ===================== -->
+    <section class="painel" id="painel-config" role="tabpanel" aria-labelledby="tab-config">
+      <fieldset>
+        <legend>IA (opcional): Gemini</legend>
+        <p style="margin:0 0 8px;line-height:1.5">A IA só escreve <em>como corrigir</em> cada problema grave ou médio. Os testes e os erros saem iguais sem ela.
+          Pegue uma chave gratuita em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. A chave fica só neste computador.</p>
+        <div class="grade g3">
+          <div class="pilha"><label for="chaveIa">Chave da API do Gemini:</label><input id="chaveIa" type="password" class="campo mono" placeholder="AIza…" autocomplete="off" spellcheck="false"><span class="dica" id="chaveAtual"></span></div>
+          <div class="pilha"><label for="modeloIa">Modelo:</label><input id="modeloIa" class="campo mono" placeholder="gemini-flash-latest" spellcheck="false"><span class="dica">Se o Google trocar o nome do modelo, mude aqui.</span></div>
+          <div class="pilha" style="justify-content:flex-start"><span>&nbsp;</span><div class="linha"><button type="button" class="btn" id="btnSalvarIa">Salvar</button><button type="button" class="btn" id="btnTestarIa">Testar chave</button><button type="button" class="btn" id="btnApagarIa">Apagar chave</button></div></div>
+        </div>
+        <div class="aviso-xp escondido" id="resultadoIa" style="margin-top:8px"></div>
+        <p class="dica" style="margin:8px 0 0">Na versão gratuita, o Google pode usar o que for enviado para melhorar os modelos. Só vão o título, o detalhe e o trecho de código de cada problema (com senhas mascaradas).</p>
+      </fieldset>
+      <fieldset>
+        <legend>Sobre</legend>
+        <p style="margin:0 0 8px">Esteira de Testes <span id="versaoApp"></span> · por Marcos Dutra · <a href="https://devmarcosdutra.netlify.app" target="_blank" rel="noopener">devmarcosdutra.netlify.app</a></p>
+        <button type="button" class="btn" id="btnVerificarAtualizacao">Procurar atualização</button>
+      </fieldset>
+    </section>
+
+    <div class="status"><span id="statusTexto">Pronto</span><span id="statusTempo">—</span><span id="statusVersao">v—</span></div>
+  </div>
+</div>
+
+<div class="modal-fundo" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+  <div class="modal">
+    <div class="barra-titulo"><span class="titulo" id="modalTitulo">Esteira de Testes</span></div>
+    <div class="modal-corpo"><div class="icone" id="modalIcone" aria-hidden="true">ℹ</div><div class="cresce"><p id="modalTexto"></p><div class="modal-notas escondido" id="modalNotas"></div><div class="progresso escondido" id="modalProgresso"><div id="modalBarra"></div></div></div></div>
+    <div class="modal-botoes"><button type="button" class="btn principal" id="modalSim">OK</button><button type="button" class="btn" id="modalNao">Cancelar</button></div>
+  </div>
+</div>
+<div class="ampliar" id="ampliar" role="dialog" aria-label="Print ampliado"><img alt="" id="ampliarImg"></div>
+<script src="graficos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

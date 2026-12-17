@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Carregando...</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; -webkit-app-region: drag; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    font-family: Tahoma, 'Segoe UI', Verdana, sans-serif; color: #fff;
+    background: linear-gradient(160deg, #5a7edc 0%, #3a6ea5 45%, #0a246a 100%);
+  }
+  .caixa { text-align: center; }
+  .caixa img { width: 88px; height: 88px; margin-bottom: 10px; }
+  .titulo { font-size: 20px; font-weight: bold; text-shadow: 1px 1px 2px #0a246a; }
+  .titulo span { color: #ff9a2e; }
+  .autor { font-size: 12px; margin-top: 4px; opacity: .9; }
+  .versao { font-size: 11px; margin-top: 2px; opacity: .75; }
+  /* Barra de "carregando" do XP: blocos verdes andando dentro de um trilho. */
+  .trilho { margin: 18px auto 0; width: 150px; height: 14px; border: 1px solid #bcc8e3; border-radius: 3px; background: #fff; padding: 2px; overflow: hidden; position: relative; }
+  .blocos { position: absolute; top: 2px; left: -40px; width: 34px; height: 8px; background: repeating-linear-gradient(90deg, #36b31f 0 8px, transparent 8px 11px); animation: anda 1.6s linear infinite; }
+  @keyframes anda { to { left: 150px; } }
+  @media (prefers-reduced-motion: reduce) { .blocos { animation: none; left: 58px; } }
+</style>
+</head>
+<body>
+  <div class="caixa">
+    <img src="icon.png" alt="">
+    <div class="titulo">Esteira de <span>Testes</span></div>
+    <div class="autor">Desenvolvido por Marcos Dutra</div>
+    <div class="versao" id="versao"></div>
+    <div class="trilho" aria-hidden="true"><div class="blocos"></div></div>
+  </div>
+  <script>
+    const versao = new URLSearchParams(location.search).get('versao');
+    if (versao) document.getElementById('versao').textContent = 'v' + versao;
+  </script>
+</body>
+</html>

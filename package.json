@@ -1,0 +1,65 @@
+{
+  "name": "esteira-de-testes",
+  "version": "1.0.0",
+  "description": "Esteira de testes de sistema: código, segurança, API, estresse e site, com relatório dos erros",
+  "main": "main.js",
+  "author": {
+    "name": "Marcos Dutra",
+    "email": "marcos.viniciusdl@hotmail.com",
+    "url": "https://devmarcosdutra.netlify.app"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/marcos-vdl/esteira-de-testes.git"
+  },
+  "homepage": "https://github.com/marcos-vdl/esteira-de-testes",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "build": "electron-builder --win",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.0",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.marcosdutra.esteiradetestes",
+    "productName": "Esteira de Testes",
+    "copyright": "Copyright © 2026 Marcos Dutra",
+    "files": [
+      "main.js",
+      "preload.js",
+      "atualizacao.js",
+      "navegador.js",
+      "server.js",
+      "package.json",
+      "src/**/*",
+      "public/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "public/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Esteira-de-Testes-Setup.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "marcos-vdl",
+      "repo": "esteira-de-testes",
+      "releaseType": "release"
+    }
+  }
+}
